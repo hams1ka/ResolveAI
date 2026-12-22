@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-NONCE'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ResolveAI</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101319;color:#edf1f8;font:14px/1.55 system-ui,sans-serif;--mint:#78e8c2;--muted:#a5afc0;--line:#303644}
+main{max-width:960px;margin:auto;padding:clamp(12px,4vw,38px)}
+header,.row,nav,.actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.row{justify-content:space-between}header{margin-bottom:32px}
+strong{font-size:18px;letter-spacing:-.6px}svg{vertical-align:middle;margin-right:9px}
+small,label,.tag{font:600 11px/1.5 ui-monospace,monospace;letter-spacing:1px;text-transform:uppercase;color:var(--muted)}
+.tag{color:var(--mint);background:#19342f;border-radius:6px;padding:5px 9px}
+h1{font-size:clamp(24px,4vw,32px);letter-spacing:-1.2px;line-height:1.2;margin:8px 0}
+h2{font-size:16px;margin:0 0 10px}p{margin:6px 0 14px;overflow-wrap:anywhere}
+.sub{color:var(--muted);font-size:13px}section{background:#191e27;border:1px solid var(--line);border-radius:14px;padding:18px;margin:14px 0}
+textarea,button{font:inherit;color:inherit;border-radius:8px;border:1px solid #3a4252}
+textarea{width:100%;background:#101319;resize:vertical;padding:12px;margin:9px 0;min-height:100px}
+button{background:#232a36;padding:8px 13px;cursor:pointer;font-weight:550;font-size:13px}
+button:hover{border-color:var(--mint)}button:focus-visible,textarea:focus{outline:2px solid var(--mint)}
+button:disabled{opacity:.5;cursor:wait}.primary{background:var(--mint);color:#07231b;border-color:transparent}
+nav button{background:none;border:0;padding:5px;color:var(--muted)}nav .selected,.ok{color:var(--mint)}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:18px 0}
+.steps span{border-top:3px solid var(--line);padding-top:6px;color:var(--muted);font-size:12px}
+.steps .done{border-color:var(--mint);color:var(--mint)}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 ui-monospace,monospace;background:#101319;padding:12px;border-radius:8px}
+.bad{color:#ffad98}.link{display:block;text-align:left;width:100%;margin-top:8px;overflow-wrap:anywhere}
+.entry{padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+[hidden]{display:none!important}
+</style></head>
+<body><main>
+<header><strong><svg width="30" height="30" viewBox="0 0 30 30"><rect width="30" height="30" rx="9" fill="#78e8c2"/><path d="M5 15h5l3-8 4 16 3-8h5" fill="none" stroke="#102922" stroke-width="2.4" stroke-linejoin="round"/></svg>ResolveAI</strong>
+<nav><button class="selected" data-tab="case">Investigate</button><button data-tab="recent">History</button><button data-tab="git">GitHub</button></nav></header>
+<div id="case">
+<small>Incident workspace</small><h1>Trace a failure</h1>
+<p class="sub">Select a source file in the editor, then describe what went wrong.</p>
+<section><label for="report">Incident report</label>
+<textarea id="report" maxlength="6000" placeholder="What failed? Include expected behavior and redacted error logs."></textarea>
+<div class="actions"><button class="primary" id="live">Investigate with Codex</button><button id="offline">Run checkout demo</button></div>
+<p class="sub" style="margin:12px 0 0">The offline demo uses a fixed diagnosis and repair. No model calls.</p></section>
+<div id="work" hidden><div class="row"><span id="file"></span><span class="tag" id="mode"></span></div>
+<div class="steps"><span>Retrieve</span><span>Diagnose</span><span>Repair</span><span>Review</span></div>
+<p id="stage" aria-live="polite"></p>
+<div id="output" hidden>
+<section><h2>Root cause</h2><p id="cause"></p><small>Retrieved evidence · select to open</small><div id="evidence"></div></section>
+<section><h2 id="decision"></h2><p id="reason"></p><div class="actions"><button class="primary" id="diff">Review diff</button><button id="apply" hidden>Apply to editor</button></div></section>
+<section><h2>Verification</h2><p id="verification"></p><button id="verify" hidden>Run checkout tests</button><pre id="test" hidden></pre></section>
+</div></div></div>
+<div id="recent" hidden><small>Local workspace</small><h1>Recent investigations</h1><p class="sub">Last 12 runs. Reports and code are excluded from history.</p><section id="list">No investigations yet.</section></div>
+<div id="git" hidden><small>First workspace folder</small><h1>Pull requests</h1><p class="sub">Uses your local GitHub CLI login to read open pull requests.</p>
+<button id="github">Refresh from GitHub</button>
+<section id="repository" hidden><h2 id="slug"></h2><p id="branch"></p><button id="compare">Compare pushed branch ↗</button><div id="pulls"></div></section></div>
+<p class="bad" id="error" role="alert"></p>
+</main><script nonce="NONCE">
+const api=acquireVsCodeApi(), $=id=>document.getElementById(id)
+const send=(action,index)=>api.postMessage({action,index,text:action==='live'?$('report').value:''})
+for(const id of ['live','offline','diff','apply','verify','github','compare'])$(id).onclick=()=>send(id)
+for(const b of document.querySelectorAll('nav button'))b.onclick=()=>{
+ for(const id of ['case','recent','git'])$(id).hidden=b.dataset.tab!==id
+ document.querySelector('.selected').classList.remove('selected');b.classList.add('selected')
+}
+function add(parent,tag,text,cls){
+ const el=document.createElement(tag);el.textContent=text;el.className=cls||'';$(parent).append(el);return el
+}
+let step=0
+function progress(n){document.querySelectorAll('.steps span').forEach((s,i)=>s.classList.toggle('done',i<n))}
+onmessage=({data:d})=>{
+ if('busy' in d)document.querySelectorAll('button:not([data-tab])').forEach(b=>b.disabled=d.busy)
+ if('error'in d)$('error').textContent=d.error
+ if(d.error)$('stage').textContent=''
+ if(d.start){
+  step=0;progress(0);$('work').hidden=false;$('file').textContent=d.file;$('mode').textContent=d.offline?'Offline demo':'Codex'
+  for(const id of ['output','apply','test','verify'])$(id).hidden=true
+  $('stage').textContent='Collecting files…'
+ }
+ if(d.stage){progress(++step);$('stage').textContent=d.stage+'…'}
+ if(d.result){
+  const r=d.result;$('stage').textContent='';$('output').hidden=false
+  for(const id of ['cause','reason','verification'])$(id).textContent=r[id]
+  $('decision').textContent=r.next?'Ready for your review':'Change held'
+  $('diff').hidden=!r.next;$('verify').hidden=!d.demo
+  $('evidence').textContent=r.evidence.length?'':'No matching passages.'
+  r.evidence.forEach((e,i)=>{
+   add('evidence','button',(r.citations.includes(i+1)?'Cited · ':'')+(i+1)+' · '+e.file+':'+e.line,'link').onclick=()=>send('source',i)
+   add('evidence','pre',e.body)
+  })
+ }
+ if(d.reviewed)$('apply').hidden=false
+ if(d.applied){
+  $('diff').hidden=$('apply').hidden=$('test').hidden=true
+  $('decision').textContent='Applied · save the file to verify'
+ }
+ if('test'in d){$('test').hidden=false;$('test').textContent=d.test;$('test').className=d.passed?'ok':'bad'}
+ if(d.history?.length){
+  $('list').replaceChildren()
+  d.history.forEach(h=>add('list','div',h.file+' · '+h.status+' · '+(h.offline?'Demo':'Codex')+' · '+new Date(h.time).toLocaleString(),'entry'))
+ }
+ if(d.repo){
+  $('repository').hidden=false;$('slug').textContent=d.repo.repo;$('branch').textContent='Branch · '+d.repo.branch
+  $('pulls').textContent=d.repo.pulls.length?'':'No open pull requests.'
+  d.repo.pulls.forEach((p,i)=>add('pulls','button','#'+p.number+' '+p.title,'link').onclick=()=>send('pull',i))
+ }
+}
+send('ready')
+</script></body></html>
