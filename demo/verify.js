@@ -1,0 +1,5 @@
+const assert = require('node:assert/strict')
+const {charge} = require('./checkout')
+assert.equal(charge({cents: 500, coupon: {percent: 20}}), 400)
+assert.equal(charge({cents: 500}), 500)
+console.log('Both checkout cases passed')

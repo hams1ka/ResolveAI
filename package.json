@@ -1,0 +1,11 @@
+{
+  "name":"resolveai","displayName":"ResolveAI","publisher":"hams1ka","version":"0.1.0",
+  "description":"Investigate a failure and review a one-file repair using Codex.",
+  "engines":{"vscode":"^1.90.0"},"main":"./extension.js",
+  "capabilities":{"untrustedWorkspaces":{"supported":false}},
+  "scripts":{"test":"node --test tests/*.test.js"},
+  "contributes":{
+    "views":{"explorer":[{"id":"resolve.incident","name":"ResolveAI","type":"webview","visibility":"visible"}]},
+    "commands":[{"command":"resolve.open","title":"ResolveAI: Investigate Incident"}]
+  }
+}
