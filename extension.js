@@ -11,9 +11,10 @@ exports.activate=context=>{
   let demoDir,fixture
   const register=d=>context.subscriptions.push(d)
   let panel,active,pending,repo,session,busy=false
+  const {isDemoFile}=require('./demo-path')
   const track=editor=>{
     const d=editor?.document
-    if(d?.uri.scheme==='file'&&v.workspace.getWorkspaceFolder(d.uri))active=d
+    if(d?.uri.scheme==='file')active=d
   }
   track(v.window.activeTextEditor)
   register(v.window.onDidChangeActiveTextEditor(track))
@@ -101,9 +102,9 @@ exports.activate=context=>{
         await v.window.showTextDocument(doc,v.ViewColumn.One)
       }
       if(!doc||doc.isClosed)throw Error('Open a workspace source file first.')
-      const demo=doc.fileName===fixture
+      const demo=isDemoFile(doc.fileName,fixture)
       const cwd=demo?demoDir:v.workspace.getWorkspaceFolder(doc.uri)?.uri.fsPath
-      if(!cwd)throw Error('Select a workspace file.')
+      if(!cwd)throw Error('Open a file from the workspace Explorer, or choose Run checkout demo.')
       const source=doc.getText()
       const file=path.relative(cwd,doc.fileName)
 

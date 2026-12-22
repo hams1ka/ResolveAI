@@ -2,7 +2,7 @@
   "name": "resolveai",
   "displayName": "ResolveAI",
   "publisher": "hams1ka",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Investigate a failure and review a one-file repair using Codex.",
   "engines": {
     "vscode": "^1.90.0"
