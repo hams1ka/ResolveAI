@@ -72,7 +72,11 @@ exports.activate = context=>{
           const cwd=root.uri.fsPath
           demo=path.basename(cwd)==='demo' && path.basename(doc.fileName)==='checkout.js'?cwd:null
           show('Reviewing '+path.basename(doc.fileName)+' and workspace evidence…')
-          const r=await investigate(cwd,path.relative(cwd,doc.fileName),source,text)
+          const installed=v.extensions.getExtension('openai.chatgpt')
+          const binary=installed && path.join(installed.extensionPath,'bin','windows-x86_64','codex.exe')
+          const executable=process.platform==='win32' && binary && require('fs').existsSync(binary)
+            ? binary : 'codex'
+          const r=await investigate(cwd,path.relative(cwd,doc.fileName),source,text,executable)
           const next=propose(source,r)
           const report=['02 / DIAGNOSIS',r.diagnosis,'EVIDENCE',r.evidence,'VERIFY',r.verification].join('\\n\\n')
           if(next===null)return show(report)
