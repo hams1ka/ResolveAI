@@ -1,0 +1,86 @@
+const fs=require('node:fs/promises')
+const path=require('node:path')
+const os=require('node:os')
+const run=require('node:util').promisify(require('node:child_process').execFile)
+const {propose}=require('./engine')
+
+const scenarios=[
+  {
+    name:'Checkout',file:'checkout.js',fn:'charge',
+    incident:'HTTP 500 POST checkout without coupon percent TypeError',
+    log:'POST /checkout 500 TypeError reading percent in charge (checkout.js:2)',
+    rule:'Coupons are optional. Without a coupon, charge the full price in cents.',
+    source:'exports.charge = function charge(order) {\n  const discount = order.coupon.percent\n  return Math.round(order.cents * (100 - discount) / 100)\n}\n',
+    cause:'The checkout handler reads percent from a missing coupon before computing the total.',
+    before:'order.coupon.percent',after:'order.coupon?.percent ?? 0',
+    reason:'Only missing discounts default to zero. A valid percentage is preserved.',
+    cases:[['No coupon',{cents:500},500],['20% discount',{cents:500,coupon:{percent:20}},400],['Free order',{cents:500,coupon:{percent:100}},0],['Round cents',{cents:105,coupon:{percent:10}},95]]
+  },
+  {
+    name:'Webhooks',file:'webhooks.js',fn:'total',
+    incident:'Duplicate payment after webhook retry for the same event ID',
+    log:'event=evt1 amount=400 delivered twice after HTTP timeout. Ledger recorded 800.',
+    rule:'Count each payment event ID once per batch. Equal amounts can be separate payments.',
+    source:'exports.total = function total(events) {\n  let cents = 0\n  for (const e of events) {\n    cents += e.amount\n  }\n  return cents\n}\n',
+    cause:'The batch total includes every delivery. A retried event therefore credits the ledger twice.',
+    before:'  for (const e of events) {',after:'  const seen = new Set()\n  for (const e of events) {\n    if (seen.has(e.id)) continue\n    seen.add(e.id)',
+    reason:'The ID set handles retries within one batch. Cross-batch deduplication still needs durable storage.',
+    cases:[['Retry',[{id:1,amount:400},{id:1,amount:400}],400],['Equal amounts',[{id:1,amount:50},{id:2,amount:50}],100],['Empty batch',[],0],['Delayed retry',[{id:1,amount:20},{id:2,amount:30},{id:1,amount:20}],50]]
+  },
+  {
+    name:'Cache expiry',file:'cache.js',fn:'fresh',
+    incident:'Cache returns stale inventory after expiry at the TTL boundary',
+    log:'GET /stock cache=HIT ageMs=30000 ttlSeconds=30 expected=MISS',
+    rule:'Cache entries expire at age >= TTL. Zero disables caching. Age is in milliseconds.',
+    source:'exports.fresh = function fresh(entry) {\n  return entry.ageMs <= entry.ttlSeconds * 1000\n}\n',
+    cause:'The inclusive comparison keeps an entry fresh at the exact expiry time, even with a zero TTL.',
+    before:'entry.ageMs <=',after:'entry.ageMs <',
+    reason:'A strict boundary expires the entry at the deadline while preserving earlier hits.',
+    cases:[['Before deadline',{ageMs:29999,ttlSeconds:30},true],['At deadline',{ageMs:30000,ttlSeconds:30},false],['Expired',{ageMs:30001,ttlSeconds:30},false],['Disabled',{ageMs:0,ttlSeconds:0},false]]
+  }
+]
+function harness(s){
+  return [
+    'const check = require("./'+s.file+'").'+s.fn,
+    'const cases = '+JSON.stringify(s.cases,null,2),
+    'const results = cases.map(([label,input,expected])=>{',
+    '  let actual',
+    '  try { actual=check(input) } catch(e) { actual=e.name }',
+    '  return {label,expected,actual,pass:actual===expected}',
+    '})',
+    'console.log(JSON.stringify(results))',
+    'if(results.some(r=>!r.pass))process.exitCode=1'
+  ].join('\n')
+}
+async function materialize(s,source=s.source){
+  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'resolve-demo-'))
+  for(const [file,data] of Object.entries({[s.file]:source,'incident.log':s.log,'runbook.md':s.rule,'verify.js':harness(s)}))
+    await fs.writeFile(path.join(dir,file),data)
+  return dir
+}
+// Only the fixed fixtures are executed automatically. Never accept model output here.
+async function replay(index){
+  const s=scenarios[index]
+  if(!Number.isInteger(index)||!s)throw Error('Unknown scenario')
+  async function execute(source){
+    const dir=await materialize(s,source)
+    try{
+      const result=await run('node',['verify.js'],{cwd:dir,timeout:8000,windowsHide:true})
+        .catch(e=>{if(e.code===1&&e.stdout)return e;throw e})
+      return JSON.parse(result.stdout)
+    }finally{await fs.rm(dir,{recursive:true,force:true})}
+  }
+  const [before,after]=await Promise.all([execute(s.source),execute(propose(s.source,s))])
+  return before.map((b,i)=>({...b,fixed:after[i].actual,passes:after[i].pass}))
+}
+function report(p,status){
+  const lines=['# Incident review · '+p.file,'',new Date().toISOString(),'',
+    p.offline?'Offline simulation · predefined repair':'Codex investigation · model-generated assessment',
+    '','## Diagnosis',p.cause,'','## Review',p.reason,'','## Evidence']
+  p.evidence.forEach((e,i)=>lines.push('- '+(i+1)+'. '+e.file+':'+e.line+(p.citations.includes(i+1)?' (cited)':'')))
+  if(p.rows)lines.push('','## Fixture replay','','| Check | Expected | Original | Candidate |','|---|---|---|---|',
+    ...p.rows.map(r=>'| '+[r.label,r.expected,r.actual,r.fixed].join(' | ')+' |'))
+  return lines.concat('','## Verification',p.verification,'','Last recorded status · '+status,'',
+    '## Activity',...p.events.map(e=>'- '+e)).join('\n')
+}
+module.exports={scenarios,materialize,replay,report}

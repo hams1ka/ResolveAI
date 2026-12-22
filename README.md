@@ -2,15 +2,24 @@
 
 A VS Code incident dashboard for tracking a reported failure through evidence, diagnosis, review and verification. Try the checkout outage without an API key or use Codex on an open source file.
 
-## Run the checkout investigation
+## Try the incident lab
 
-1. With Node.js 22+ and desktop VS Code 1.90+, open the repository and press **F5**. If you installed the VSIX instead, open a trusted local folder in VS Code.
-2. Run **ResolveAI: Investigate Incident** from the Command Palette or select **Open dashboard** under Explorer → ResolveAI.
-3. Select **Run checkout demo**. Each run copies four demo files to a fresh temporary directory. Open the cited log and runbook to see why orders without coupons fail.
-4. Choose **Run checkout tests** to reproduce the TypeError. Select **Review diff**, then **Apply to editor** and save checkout.js.
-5. Run the checkout tests again. Expect “Both checkout cases passed”. The second order has no coupon and the first retains its 20% discount.
+Use Node.js 22+ on PATH and desktop VS Code 1.90+. Open the repository and press **F5**, or install the VSIX and open a trusted folder. Right-click a source editor and choose **ResolveAI: Investigate Incident**. The command is also available in the Command Palette.
 
-The demo uses a fixed diagnosis, patch and reviewer response. Retrieval, editor changes and test execution are real. Temporary copies remain available for inspection.
+Choose a scenario and click **Run simulation**. The lab runs each original and candidate in separate temporary directories with the same four inputs.
+
+| Scenario | Failure | Original | Candidate |
+|---|---|---|---|
+| Checkout | Missing coupon causes HTTP 500 | 3/4 | 4/4 |
+| Webhooks | Retries credit the same payment twice | 2/4 | 4/4 |
+| Cache | Stale entries survive the expiry boundary | 2/4 | 4/4 |
+
+1. Inspect the test replay and open evidence excerpts. These are scripted scenarios with predefined diagnoses and patches. The pass counts come from executing Node.js.
+2. Select **Review diff**, then **Apply to editor**. Save the temporary source file. **Test saved file** reruns the checks on disk with your approval.
+3. **Draft report** opens an unsaved Markdown document with the diagnosis, cited file locations, replay table and action timestamps. Review it for sensitive details before sharing.
+4. **Restore original** reverses the last applied edit in this investigation if the source still matches the repair. Save to keep the restoration. Subsequent manual edits block restoration.
+
+The editor copy remains in your temporary directory. Replay copies are deleted after the checks. Automatic replay only executes built-in fixtures. Saved-file tests run locally with your permissions. Review scripts before running them.
 
 ## Investigate your code
 
@@ -20,7 +29,7 @@ Install and sign in to Codex. ResolveAI looks for the Windows x64 executable bun
 - **Diagnosis** identifies a possible cause and cites passage numbers. Click a passage to navigate to its source line.
 - **Repair** proposes one exact replacement. Missing, unchanged and ambiguous replacements cannot be applied.
 - **Review** uses a separate read-only Codex invocation to evaluate the candidate. A veto blocks the edit. Review the VS Code diff yourself before applying. Changes stay in the editor until saved.
-- **Verification** runs the bundled demo checks on request. For other projects, review the suggested checks and run your own test suite.
+- **Verification** runs demo checks on request. The dashboard shows up to four recent Git commits for a live workspace file when available. For other projects, review the suggested checks and run your own test suite.
 - **History** keeps 12 recent file names, timestamps, modes and statuses in local workspace state.
 
 Use only trusted, non-sensitive projects. File filtering and basic redaction are incomplete. The selected source and report go to the configured model as supplied. Read-only Codex sessions can read workspace files. Review model output and scripts before running them.
