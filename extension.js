@@ -34,6 +34,27 @@ exports.activate=context=>{
     send({busy:true,error:''})
     try{
       if(action==='ready')return send({history:history()})
+      if(action==='sandbox'||action==='publish'){
+        const {sandbox,prepare,publish}=require('./delivery')
+        if(!pending?.applied||pending.demo)throw Error('Apply a workspace repair first.')
+        const target=pending
+        if(action==='sandbox'){
+          if(await v.window.showWarningMessage('Run node --test against a filtered copy of tracked files in local Docker? Requires node:22-alpine.',{modal:true},'Test in Docker')!=='Test in Docker')return
+          try{
+            const output=await sandbox(target)
+            await remember('Docker checks passed')
+            return send({test:output,passed:true})
+          }catch(e){
+            await remember('Docker not verified')
+            return send({test:e.message,passed:false})
+          }
+        }
+        const plan=await prepare(target)
+        if(await v.window.showWarningMessage('Publish the reviewed file '+plan.file+' to '+plan.repo+' on a new branch and open a draft PR against '+plan.base+'? The full file will be uploaded. Test status: '+session.status,{modal:true},'Create draft PR')!=='Create draft PR')return
+        const link=await publish(target,plan)
+        await remember('Draft PR opened')
+        return send({published:link})
+      }
       if(action==='export'&&pending){
         const draft=await v.workspace.openTextDocument({language:'markdown',content:report(pending,session.status)})
         return v.window.showTextDocument(draft,v.ViewColumn.One)

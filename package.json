@@ -2,7 +2,7 @@
   "name": "resolveai",
   "displayName": "ResolveAI",
   "publisher": "hams1ka",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Diagnose incidents, compare test results and review repairs beside your source code.",
   "engines": {
     "vscode": "^1.90.0"

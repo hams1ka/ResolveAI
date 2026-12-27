@@ -46,7 +46,7 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--mint)}
 <header><strong><svg width="30" height="30" viewBox="0 0 30 30"><rect width="30" height="30" rx="9" fill="#78e8c2"/><path d="M5 15h5l3-8 4 16 3-8h5" fill="none" stroke="#102922" stroke-width="2.4" stroke-linejoin="round"/></svg>ResolveAI</strong>
 <nav><button class="selected" data-tab="case">Investigate</button><button data-tab="recent">History</button><button data-tab="git">GitHub</button></nav></header>
 <div id="case">
-<small>Incident workspace</small><h1>Trace a failure</h1>
+<small>Incident workspace · 0.4</small><h1>Trace a failure</h1>
 <section class="lab"><div class="row"><label for="scenario">Incident lab</label><span class="tag">Offline</span></div>
 <div class="actions"><select id="scenario"><option>Checkout · missing coupon</option><option>Webhooks · duplicate payment</option><option>Cache · stale inventory</option></select><button class="primary" id="offline">Run simulation</button></div>
 <p id="brief">Reproduce an HTTP 500 for an order without a discount.</p>
@@ -66,9 +66,9 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--mint)}
 <table><thead><tr><th>Case</th><th>Expected</th><th>Before</th><th>After</th></tr></thead><tbody id="matrix"></tbody></table>
 <p class="sub">Replay uses temporary copies. Test the saved file separately after applying.</p></section>
 <section id="changes" hidden><h2>Recent file changes</h2><div id="commits"></div></section>
-<section><h2>Root cause</h2><p id="cause"></p><small>Retrieved evidence · select to open</small><div id="evidence"></div></section>
+<section><h2>Root cause</h2><p id="cause"></p><small>Hybrid search · BM25 + concept vectors</small><div id="evidence"></div></section>
 <section><h2 id="decision"></h2><p id="reason"></p><div class="actions"><button class="primary" id="diff">Review diff</button><button id="apply" hidden>Apply to editor</button><button id="rollback" hidden>Restore original</button></div></section>
-<section><h2>Verification</h2><p id="verification"></p><button id="verify" hidden>Test saved file</button><pre id="test" hidden></pre></section>
+<section><h2>Verification</h2><p id="verification"></p><button id="verify" hidden>Test saved file</button><div id="delivery" hidden><div class="actions"><button id="sandbox">Test in Docker</button><button id="publish">Create draft PR</button></div><p class="sub">Save first. Docker runs Node tests. Publishing requires a separate confirmation.</p><p id="published"></p></div><pre id="test" hidden></pre></section>
 </div></div></div>
 <div id="recent" hidden><small>Local workspace</small><h1>Recent investigations</h1><p class="sub">Last 12 runs. Reports and code are excluded from history.</p><section id="list">No investigations yet.</section></div>
 <div id="git" hidden><small>First workspace folder</small><h1>Pull requests</h1><p class="sub">Uses your local GitHub CLI login to read open pull requests.</p>
@@ -78,7 +78,7 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--mint)}
 </main><script nonce="NONCE">
 const api=acquireVsCodeApi(), $=id=>document.getElementById(id)
 const send=(action,index)=>api.postMessage({action,index,text:action==='live'?$('report').value:''})
-for(const id of ['live','diff','apply','verify','github','compare','rollback','export'])$(id).onclick=()=>send(id)
+for(const id of ['live','diff','apply','verify','github','compare','rollback','export','sandbox','publish'])$(id).onclick=()=>send(id)
 for(const b of document.querySelectorAll('nav button'))b.onclick=()=>{
  for(const id of ['case','recent','git'])$(id).hidden=b.dataset.tab!==id
  document.querySelector('.selected').classList.remove('selected');b.classList.add('selected')
@@ -114,7 +114,9 @@ onmessage=({data:d})=>{
  if('busy' in d)document.querySelectorAll('button:not([data-tab])').forEach(b=>b.disabled=d.busy)
  if('error'in d)$('error').textContent=d.error
  if(d.error)$('stage').textContent=''
+ if(d.published){$('published').textContent=d.published;$('publish').hidden=true}
  if(d.start){
+  $('published').textContent='';$('publish').hidden=false;$('delivery').hidden=true
   step=0;progress(0);$('work').hidden=false;$('file').textContent=d.file;$('mode').textContent=d.offline?'Offline demo':'Codex'
   for(const id of ['output','apply','test','verify','rollback'])$(id).hidden=true
   $('stage').textContent='Collecting files…'
@@ -132,17 +134,19 @@ onmessage=({data:d})=>{
   $('diff').hidden=!r.next;$('verify').hidden=!d.demo
   $('evidence').textContent=r.evidence.length?'':'No matching passages.'
   r.evidence.forEach((e,i)=>{
-   add('evidence','button',(r.citations.includes(i+1)?'Cited · ':'')+(i+1)+' · '+e.file+':'+e.line,'link').onclick=()=>send('source',i)
+   add('evidence','button',(r.citations.includes(i+1)?'Cited · ':'')+(i+1)+' · '+e.file+':'+e.line+' · Text '+Math.round(e.lexical*100)+'% · Vector '+Math.round(e.similarity*100)+'%','link').onclick=()=>send('source',i)
    const details=add('evidence','details','');const label=document.createElement('summary');label.textContent='Show excerpt';const excerpt=document.createElement('pre');excerpt.textContent=e.body;details.append(label,excerpt)
   })
  }
  if(d.reviewed)$('apply').hidden=false
  if(d.restored){
+  $('delivery').hidden=true
   $('rollback').hidden=$('test').hidden=true
   $('diff').hidden=false
   $('decision').textContent='Original restored · save to keep it'
  }
  if(d.applied){
+  $('delivery').hidden=d.demo
   $('rollback').hidden=false
   $('diff').hidden=$('apply').hidden=$('test').hidden=true
   $('decision').textContent='Applied · save the file to verify'

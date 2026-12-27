@@ -15,6 +15,7 @@ function retrieve(files, query, limit=6){
     const lines=text.split(/\r?\n/)
     for(let i=0;i<lines.length;i+=12){
       const body=lines.slice(i,i+12).join('\n').slice(0,1400)
+      if(docs.length>=2500)break
       if(body.trim())docs.push({file,line:i+1,body,words:terms(file+' '+body)})
     }
   }
@@ -27,8 +28,7 @@ function retrieve(files, query, limit=6){
     const idf=Math.log(1+(docs.length-count+.5)/(count+.5))
     docs.forEach((d,i)=>d.score+=idf*freq[i]*2.2/(freq[i]+1.2*(.25+.75*d.words.length/avg)))
   }
-  return docs.filter(d=>d.score>0).sort((a,b)=>b.score-a.score).slice(0,limit)
-    .map(({file,line,body})=>({file,line,body}))
+  return require('./vectors').rank(docs,terms(query)).slice(0,limit)
 }
 
 async function collect(root,names){
