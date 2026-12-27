@@ -66,3 +66,7 @@ Install Git and GitHub CLI, run `gh auth login` and open a folder with a GitHub 
 Run `npm test` with Node.js 22+. The offline suite covers retrieval, path filtering, repair validation, reviewer veto, fixture execution, dashboard script syntax and GitHub parsing. Live model calls require separate credentials. There are no runtime npm dependencies. To include the container integration test locally, set `RESOLVE_DOCKER=1` after preparing Docker. On GitHub-hosted Linux runners the integration test pulls the image automatically.
 
 Build a VSIX with `npx @vscode/vsce package --no-dependencies --skip-license`.
+
+### Optional live model check
+
+With an authenticated Codex executable on PATH, run `node tests/live.cjs`. This sends the four bundled checkout files and a sample incident to your configured model in three independent calls. Usage charges may apply. The check requires a cited assessment and an approved edit. It never executes the generated candidate. This check is excluded from CI.
