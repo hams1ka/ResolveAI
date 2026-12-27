@@ -46,6 +46,35 @@ test('draft publishes exactly one reviewed file and rejects drift',async t=>{
  await assert.rejects(publish(p,plan,request),/differs/)
  assert.equal(writes.length,3)
 })
+test('preserve remote line endings and stop if the default branch advances',async t=>{
+ const p=await fixture(t)
+ let tip=p.head,remote,writes=[]
+ const request=async(cwd,url,body)=>{
+  if(body){writes.push(body);return {html_url:'draft'}}
+  if(url.includes('contents/'))return {type:'file',encoding:'base64',sha:'blob',content:Buffer.from(remote).toString('base64')}
+  return url.includes('commits/')?{sha:tip}:{default_branch:'main'}
+ }
+ for(const [server,local] of [['\n','\r\n'],['\r\n','\n']]){
+  remote='first'+server+'old'+server
+  p.source='first'+local+'old'+local
+  p.applied='first'+local+'new'+local
+  p.doc.getText=()=>p.applied
+  await fs.writeFile(path.join(p.cwd,p.file),p.applied)
+  writes=[]
+  const plan=await prepare(p,request)
+  await publish(p,plan,request)
+  assert.equal(Buffer.from(writes[1].content,'base64').toString(),remote.replace('old','new'))
+  tip='new-head'
+  await assert.rejects(publish(p,plan,request),/changed during review/)
+  assert.equal(writes.length,3)
+  tip=p.head
+ }
+ remote='first\r\nold\n'
+ await assert.rejects(prepare(p,request),/Mixed line endings/)
+ remote=p.applied
+ p.source=p.applied
+ await assert.rejects(prepare(p,request),/No content changes/)
+})
 test('sandbox isolates a filtered snapshot and rejects zero checks',async t=>{
  const p=await fixture(t)
  const docker=async(cmd,args)=>{
