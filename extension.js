@@ -7,13 +7,14 @@ const run=promisify(require('node:child_process').execFile)
 const {investigate,collect,github}=require('./pipeline')
 
 exports.activate=context=>{
-  const root=path.join(context.extensionPath,'demo')
-  let demoDir,fixture
+  const {scenarios,materialize,replay,report}=require('./lab')
+  let demoDir,fixture,current
   const register=d=>context.subscriptions.push(d)
   let panel,active,pending,repo,session,busy=false
+  const {isDemoFile}=require('./demo-path')
   const track=editor=>{
     const d=editor?.document
-    if(d?.uri.scheme==='file'&&v.workspace.getWorkspaceFolder(d.uri))active=d
+    if(d?.uri.scheme==='file')active=d
   }
   track(v.window.activeTextEditor)
   register(v.window.onDidChangeActiveTextEditor(track))
@@ -22,6 +23,7 @@ exports.activate=context=>{
   const remember=async status=>{
     if(!session)return
     session.status=status
+    if(pending)pending.events.push(new Date().toISOString()+" · "+status)
     const list=[session,...history().filter(x=>x.id!==session.id)].slice(0,12)
     await context.workspaceState.update('recent',list)
     send({history:list})
@@ -32,6 +34,45 @@ exports.activate=context=>{
     send({busy:true,error:''})
     try{
       if(action==='ready')return send({history:history()})
+      if(action==='sandbox'||action==='publish'){
+        const {sandbox,prepare,publish}=require('./delivery')
+        if(!pending?.applied||pending.demo)throw Error('Apply a workspace repair first.')
+        const target=pending
+        if(action==='sandbox'){
+          if(await v.window.showWarningMessage('Run node --test against a filtered copy of tracked files in local Docker? Requires node:22-alpine.',{modal:true},'Test in Docker')!=='Test in Docker')return
+          try{
+            const output=await sandbox(target)
+            await remember('Docker checks passed')
+            return send({test:output,passed:true})
+          }catch(e){
+            await remember('Docker not verified')
+            return send({test:e.message,passed:false})
+          }
+        }
+        const plan=await prepare(target)
+        if(await v.window.showWarningMessage('Publish the reviewed file '+plan.file+' to '+plan.repo+' on a new branch and open a draft PR against '+plan.base+'? The full file will be uploaded. Test status: '+session.status,{modal:true},'Create draft PR')!=='Create draft PR')return
+        const link=await publish(target,plan)
+        await remember('Draft PR opened')
+        return send({published:link})
+      }
+      if(action==='export'&&pending){
+        const draft=await v.workspace.openTextDocument({language:'markdown',content:report(pending,session.status)})
+        return v.window.showTextDocument(draft,v.ViewColumn.One)
+      }
+      if(action==='rollback'&&pending?.applied){
+        const {doc,source,applied}=pending
+        if(doc.isClosed||doc.getText()!==applied)throw Error('Cannot restore over later edits. Use editor undo.')
+        if(await v.window.showWarningMessage('Restore the original source in the editor?',{modal:true},'Restore')!=='Restore')return
+        if(doc.isClosed||doc.getText()!==applied)throw Error('The file changed during confirmation.')
+        const edit=new v.WorkspaceEdit()
+        edit.replace(doc.uri,new v.Range(doc.positionAt(0),doc.positionAt(applied.length)),source)
+        if(!await v.workspace.applyEdit(edit))throw Error('Restore declined.')
+        pending.next=applied
+        pending.applied=null
+        await remember('Restored')
+        await v.window.showTextDocument(doc,v.ViewColumn.One)
+        return send({restored:true})
+      }
       if(action==='github'){
         const cwd=v.workspace.workspaceFolders?.[0]?.uri.fsPath
         if(!cwd)throw Error('Open a repository first.')
@@ -71,6 +112,7 @@ exports.activate=context=>{
         const edit=new v.WorkspaceEdit()
         edit.replace(doc.uri,new v.Range(doc.positionAt(0),doc.positionAt(source.length)),next)
         if(!await v.workspace.applyEdit(edit))throw Error('Edit declined.')
+        pending.applied=next
         pending.preview=null
         pending.next=null
         await v.window.showTextDocument(doc,v.ViewColumn.One)
@@ -78,53 +120,68 @@ exports.activate=context=>{
         return send({applied:true,demo:pending.demo})
       }
       if(action==='verify'&&pending?.demo){
-        if(pending.doc.isDirty)throw Error('Save checkout.js before testing.')
+        if(pending.doc.isDirty)throw Error('Save the demo source before testing.')
         if(await v.window.showWarningMessage('Run node verify.js in the temporary demo folder?',{modal:true},'Run tests')!=='Run tests')return
         try{
           const {stdout}=await run('node',['verify.js'],{cwd:pending.cwd,timeout:10000,windowsHide:true})
           await remember('Passed')
-          return send({test:stdout.trim(),passed:true})
+          return send({test:JSON.parse(stdout).length+' / 4 checks passed on saved source',passed:true})
         }catch(e){
           await remember('Failed')
-          return send({test:String(e.stderr||e.message).slice(0,700),passed:false})
+          let message=e.stderr||e.message
+          try{message=JSON.parse(e.stdout).filter(r=>!r.pass).map(r=>r.label+' · expected '+r.expected+', got '+r.actual).join('\n')}catch{}
+          return send({test:String(message).slice(0,700),passed:false})
         }
       }
       if(!['offline','live'].includes(action))return
       const offline=action==='offline'
       let doc=active
       if(offline){
-        demoDir=await fs.promises.mkdtemp(path.join(require('node:os').tmpdir(),'resolve-demo-'))
-        for(const name of ['checkout.js','verify.js','runbook.md','incident.log'])
-          await fs.promises.copyFile(path.join(root,name),path.join(demoDir,name))
-        fixture=path.join(demoDir,'checkout.js')
+        if(!Number.isInteger(index)||!scenarios[index])throw Error('Choose a scenario.')
+        current=scenarios[index]
+        demoDir=await materialize(current)
+        fixture=path.join(demoDir,current.file)
         doc=await v.workspace.openTextDocument(v.Uri.file(fixture))
         await v.window.showTextDocument(doc,v.ViewColumn.One)
       }
       if(!doc||doc.isClosed)throw Error('Open a workspace source file first.')
-      const demo=doc.fileName===fixture
+      const demo=isDemoFile(doc.fileName,fixture)
       const cwd=demo?demoDir:v.workspace.getWorkspaceFolder(doc.uri)?.uri.fsPath
-      if(!cwd)throw Error('Select a workspace file.')
+      if(!cwd)throw Error('Open a file from the workspace Explorer, or choose Run checkout demo.')
       const source=doc.getText()
       const file=path.relative(cwd,doc.fileName)
 
       if(!offline&&(!text.trim()||source.length>60000||/secret|credential|password|\.env|\.pem|id_rsa/i.test(file)))
         throw Error('Describe the incident and open a non-sensitive file under 60,000 characters.')
-      const incident=offline?'HTTP 500 POST checkout without coupon percent TypeError':text.trim()
+      const incident=offline?current.incident:text.trim()
       if(!offline&&await v.window.showWarningMessage('Send '+file+', your report and up to six workspace excerpts to Codex? Only continue with non-sensitive data.',{modal:true},'Investigate')!=='Investigate')return
       pending=null
       session={id:randomUUID(),file,offline,time:Date.now()}
+      const events=[]
       send({start:true,file,offline})
-      const names=demo?['incident.log','runbook.md','verify.js','checkout.js']:
+      const names=demo?['incident.log','runbook.md','verify.js',file]:
         (await v.workspace.findFiles(new v.RelativePattern(cwd,'**/*.{md,log,txt,js,ts,py,go,java}'),
         '**/{node_modules,dist,build,vendor,coverage,.git}/**',120)).map(u=>path.relative(cwd,u.fsPath))
       const files=await collect(cwd,names)
       const installed=v.extensions.getExtension('openai.chatgpt')
       const bin=installed&&path.join(installed.extensionPath,'bin','windows-x86_64','codex.exe')
       const executable=process.platform==='win32'&&bin&&fs.existsSync(bin)?bin:'codex'
-      const result=await investigate({cwd,file,source,incident,files,offline,executable},stage=>send({stage}))
-      pending={doc,source,cwd,demo,...result}
+      const result=await investigate({cwd,file,source,incident,files,offline,scenario:offline?current:null,executable},stage=>{events.push(new Date().toISOString()+" · "+stage);send({stage})})
+      let rows,commits=[]
+      if(offline){
+        send({stage:'Running original and candidate in separate temporary folders'})
+        rows=await replay(index)
+        if(rows.some(r=>!r.passes))result.next=null
+        events.push(new Date().toISOString()+' · Replayed '+rows.length+' checks')
+      }else if(!demo){
+        try{
+          const log=await run('git',['log','-4','--format=%h %cs %s','--',file],{cwd,windowsHide:true,timeout:5000})
+          commits=log.stdout.trim().split(/\r?\n/).filter(Boolean)
+        }catch{}
+      }
+      pending={doc,source,cwd,demo,file,events,offline,rows,...result}
       await remember(result.next?'Proposed':'Held')
-      send({result:{...result,next:!!result.next},demo})
+      send({result:{...result,next:!!result.next},demo,rows,commits})
     }catch(e){send({error:e.message.slice(0,600)})}
     finally{busy=false;send({busy:false})}
   }

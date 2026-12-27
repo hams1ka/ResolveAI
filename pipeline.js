@@ -15,6 +15,7 @@ function retrieve(files, query, limit=6){
     const lines=text.split(/\r?\n/)
     for(let i=0;i<lines.length;i+=12){
       const body=lines.slice(i,i+12).join('\n').slice(0,1400)
+      if(docs.length>=2500)break
       if(body.trim())docs.push({file,line:i+1,body,words:terms(file+' '+body)})
     }
   }
@@ -27,8 +28,7 @@ function retrieve(files, query, limit=6){
     const idf=Math.log(1+(docs.length-count+.5)/(count+.5))
     docs.forEach((d,i)=>d.score+=idf*freq[i]*2.2/(freq[i]+1.2*(.25+.75*d.words.length/avg)))
   }
-  return docs.filter(d=>d.score>0).sort((a,b)=>b.score-a.score).slice(0,limit)
-    .map(({file,line,body})=>({file,line,body}))
+  return require('./vectors').rank(docs,terms(query)).slice(0,limit)
 }
 
 async function collect(root,names){
@@ -49,25 +49,25 @@ async function collect(root,names){
   return files
 }
 
-async function investigate({cwd,file,source,incident,files,offline,executable},emit=()=>{},model=ask){
+async function investigate({cwd,file,source,incident,files,offline,scenario,executable},emit=()=>{},model=ask){
   emit('Retrieving evidence')
   const evidence=retrieve(files,incident+' '+file+' '+source.slice(0,450))
   const context={incident,file,source,evidence}
   const call=(task,data)=>model(cwd,task,data,executable)
   emit('Diagnosing failure')
-  const diagnosis=offline?{
+  const diagnosis=offline&&scenario?{cause:scenario.cause,citations:evidence.map((_,i)=>i+1)}:offline?{
     cause:'An order without a coupon reaches charge(). Reading percent on the missing coupon throws before a total can be returned.',
     citations:evidence.map((_,i)=>i+1)
   }:await call('Act as incident analyst. Return {cause:string,citations:number[]} citing relevant 1-based evidence indexes. State uncertainty.',context)
   if(typeof diagnosis.cause!=='string'||!Array.isArray(diagnosis.citations))throw Error('Incomplete diagnosis. Retry.')
   const citations=diagnosis.citations.filter(n=>Number.isInteger(n)&&evidence[n-1])
   emit('Designing repair')
-  const patch=offline?{before:'order.coupon.percent',after:'order.coupon?.percent ?? 0',verification:'Run node verify.js with and without a coupon.'}:
+  const patch=offline&&scenario?{...scenario,verification:"Save the applied edit and run all four cases against the demo file."}:offline?{before:'order.coupon.percent',after:'order.coupon?.percent ?? 0',verification:'Run node verify.js with and without a coupon.'}:
     await call('Act as repair engineer. Return {before:string,after:string,verification:string}. Replace one exact unique source substring. Empty before if uncertain.',{...context,diagnosis})
   const next=propose(source,patch)
   emit('Reviewing change')
   const review=!next?{approved:false,reason:'No supported repair.'}:offline?
-    {approved:true,reason:'The fallback is zero. Existing numeric discounts still apply.'}:
+    {approved:true,reason:scenario?.reason||'The fallback is zero. Existing numeric discounts still apply.'}:
     await call('Act as independent reviewer. Check correctness, regressions, data leaks and unrelated changes. Reject if uncertain. Return {approved:boolean,reason:string}.',{...context,candidate:next})
   return {cause:diagnosis.cause,citations,evidence,verification:String(patch.verification||''),
     reason:String(review.reason||''),next:review.approved===true&&next?next:null}

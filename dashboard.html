@@ -27,24 +27,48 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 ui-monospace,monos
 .bad{color:#ffad98}.link{display:block;text-align:left;width:100%;margin-top:8px;overflow-wrap:anywhere}
 .entry{padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 [hidden]{display:none!important}
+
+.lab{background:radial-gradient(ellipse at top right,#214144 0,transparent 66%),#171f29;border-color:#345052}
+select{background:#101920;color:#e0f4ee;font:inherit;border:1px solid #486368;border-radius:8px;padding:9px;max-width:100%;flex:1}
+.lab .actions{margin:12px 0}.lab p{margin:0}
+table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+td,th{padding:10px 3px;text-align:right;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+td:first-child,th:first-child{text-align:left}th{color:var(--muted);font-weight:500}
+.meters{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:18px 0}
+.meters b{display:block;font-size:24px;letter-spacing:-.8px}
+progress{display:block;width:100%;height:7px;accent-color:#78e8c2;margin:7px 0}
+#original progress{accent-color:#ffad98}
+#stage{color:var(--mint)}.tools{position:sticky;top:0;z-index:1;background:#101319;padding:8px 0}
+details{margin:8px 0}summary{cursor:pointer;color:var(--mint)}
+@media(max-width:400px){section{padding:11px}table{font-size:11px}nav{gap:4px}}
 </style></head>
 <body><main>
 <header><strong><svg width="30" height="30" viewBox="0 0 30 30"><rect width="30" height="30" rx="9" fill="#78e8c2"/><path d="M5 15h5l3-8 4 16 3-8h5" fill="none" stroke="#102922" stroke-width="2.4" stroke-linejoin="round"/></svg>ResolveAI</strong>
 <nav><button class="selected" data-tab="case">Investigate</button><button data-tab="recent">History</button><button data-tab="git">GitHub</button></nav></header>
 <div id="case">
-<small>Incident workspace</small><h1>Trace a failure</h1>
+<small>Incident workspace · 0.4</small><h1>Trace a failure</h1>
+<section class="lab"><div class="row"><label for="scenario">Incident lab</label><span class="tag">Offline</span></div>
+<div class="actions"><select id="scenario"><option>Checkout · missing coupon</option><option>Webhooks · duplicate payment</option><option>Cache · stale inventory</option></select><button class="primary" id="offline">Run simulation</button></div>
+<p id="brief">Reproduce an HTTP 500 for an order without a discount.</p>
+<p class="sub">Scripted repairs · 4 real checks per scenario · temporary files</p></section>
 <p class="sub">Select a source file in the editor, then describe what went wrong.</p>
 <section><label for="report">Incident report</label>
 <textarea id="report" maxlength="6000" placeholder="What failed? Include expected behavior and redacted error logs."></textarea>
-<div class="actions"><button class="primary" id="live">Investigate with Codex</button><button id="offline">Run checkout demo</button></div>
-<p class="sub" style="margin:12px 0 0">The offline demo uses a fixed diagnosis and repair. No model calls.</p></section>
+<div class="actions"><button class="primary" id="live">Investigate with Codex</button></div>
+<p class="sub" style="margin:12px 0 0">Live mode sends selected code and evidence to Codex after confirmation.</p></section>
 <div id="work" hidden><div class="row"><span id="file"></span><span class="tag" id="mode"></span></div>
 <div class="steps"><span>Retrieve</span><span>Diagnose</span><span>Repair</span><span>Review</span></div>
 <p id="stage" aria-live="polite"></p>
 <div id="output" hidden>
-<section><h2>Root cause</h2><p id="cause"></p><small>Retrieved evidence · select to open</small><div id="evidence"></div></section>
-<section><h2 id="decision"></h2><p id="reason"></p><div class="actions"><button class="primary" id="diff">Review diff</button><button id="apply" hidden>Apply to editor</button></div></section>
-<section><h2>Verification</h2><p id="verification"></p><button id="verify" hidden>Run checkout tests</button><pre id="test" hidden></pre></section>
+<div class="row tools"><small id="summary"></small><button id="export">Draft report ↗</button></div>
+<section id="replay" hidden><div class="row"><h2>Test replay</h2><span class="tag" id="delta"></span></div>
+<div class="meters"><div id="original"></div><div id="candidate"></div></div>
+<table><thead><tr><th>Case</th><th>Expected</th><th>Before</th><th>After</th></tr></thead><tbody id="matrix"></tbody></table>
+<p class="sub">Replay uses temporary copies. Test the saved file separately after applying.</p></section>
+<section id="changes" hidden><h2>Recent file changes</h2><div id="commits"></div></section>
+<section><h2>Root cause</h2><p id="cause"></p><small>Hybrid search · BM25 + concept vectors</small><div id="evidence"></div></section>
+<section><h2 id="decision"></h2><p id="reason"></p><div class="actions"><button class="primary" id="diff">Review diff</button><button id="apply" hidden>Apply to editor</button><button id="rollback" hidden>Restore original</button></div></section>
+<section><h2>Verification</h2><p id="verification"></p><button id="verify" hidden>Test saved file</button><div id="delivery" hidden><div class="actions"><button id="sandbox">Test in Docker</button><button id="publish">Create draft PR</button></div><p class="sub">Save first. Docker runs Node tests. Publishing requires a separate confirmation.</p><p id="published"></p></div><pre id="test" hidden></pre></section>
 </div></div></div>
 <div id="recent" hidden><small>Local workspace</small><h1>Recent investigations</h1><p class="sub">Last 12 runs. Reports and code are excluded from history.</p><section id="list">No investigations yet.</section></div>
 <div id="git" hidden><small>First workspace folder</small><h1>Pull requests</h1><p class="sub">Uses your local GitHub CLI login to read open pull requests.</p>
@@ -54,7 +78,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 ui-monospace,monos
 </main><script nonce="NONCE">
 const api=acquireVsCodeApi(), $=id=>document.getElementById(id)
 const send=(action,index)=>api.postMessage({action,index,text:action==='live'?$('report').value:''})
-for(const id of ['live','offline','diff','apply','verify','github','compare'])$(id).onclick=()=>send(id)
+for(const id of ['live','diff','apply','verify','github','compare','rollback','export','sandbox','publish'])$(id).onclick=()=>send(id)
 for(const b of document.querySelectorAll('nav button'))b.onclick=()=>{
  for(const id of ['case','recent','git'])$(id).hidden=b.dataset.tab!==id
  document.querySelector('.selected').classList.remove('selected');b.classList.add('selected')
@@ -62,31 +86,68 @@ for(const b of document.querySelectorAll('nav button'))b.onclick=()=>{
 function add(parent,tag,text,cls){
  const el=document.createElement(tag);el.textContent=text;el.className=cls||'';$(parent).append(el);return el
 }
+$('offline').onclick=()=>send('offline',$('scenario').selectedIndex)
+$('scenario').onchange=()=>{$('brief').textContent=['Reproduce an HTTP 500 for an order without a discount.','Find out why retries double the amount credited to a ledger.','Trace an inventory cache hit at the exact expiry deadline.'][$('scenario').selectedIndex]}
+function renderReplay(rows){
+ $('replay').hidden=!rows
+ if(!rows)return
+ const count=field=>rows.filter(r=>r[field]).length
+ $('delta').textContent=rows.filter(r=>!r.pass&&r.passes).length+' repaired'
+ for(const [id,label,n] of [['original','Original',count('pass')],['candidate','Candidate',count('passes')]]){
+  $(id).replaceChildren()
+  add(id,'small',label)
+  add(id,'b',n+' / '+rows.length,n===rows.length?'ok':'bad')
+  const meter=add(id,'progress','');meter.max=rows.length;meter.value=n
+ }
+ $('matrix').replaceChildren()
+ for(const r of rows){
+  const row=add('matrix','tr','')
+  for(const [value,cls] of [[r.label,''],[r.expected,''],[r.actual,r.pass?'ok':'bad'],[r.fixed,r.passes?'ok':'bad']]){
+   const cell=document.createElement('td');cell.textContent=String(value);cell.className=cls;row.append(cell)
+  }
+ }
+}
 let step=0
 function progress(n){document.querySelectorAll('.steps span').forEach((s,i)=>s.classList.toggle('done',i<n))}
 onmessage=({data:d})=>{
+ if('busy' in d)$('scenario').disabled=d.busy
  if('busy' in d)document.querySelectorAll('button:not([data-tab])').forEach(b=>b.disabled=d.busy)
  if('error'in d)$('error').textContent=d.error
  if(d.error)$('stage').textContent=''
+ if(d.published){$('published').textContent=d.published;$('publish').hidden=true}
  if(d.start){
+  $('published').textContent='';$('publish').hidden=false;$('delivery').hidden=true
   step=0;progress(0);$('work').hidden=false;$('file').textContent=d.file;$('mode').textContent=d.offline?'Offline demo':'Codex'
-  for(const id of ['output','apply','test','verify'])$(id).hidden=true
+  for(const id of ['output','apply','test','verify','rollback'])$(id).hidden=true
   $('stage').textContent='Collecting files…'
  }
  if(d.stage){progress(++step);$('stage').textContent=d.stage+'…'}
  if(d.result){
+  renderReplay(d.rows)
+  $('changes').hidden=!d.commits?.length
+  $('commits').replaceChildren()
+  for(const c of d.commits||[])add('commits','div',c,'entry')
+  $('summary').textContent=d.result.evidence.length+' passages · '+d.result.citations.length+' cited'
   const r=d.result;$('stage').textContent='';$('output').hidden=false
   for(const id of ['cause','reason','verification'])$(id).textContent=r[id]
   $('decision').textContent=r.next?'Ready for your review':'Change held'
   $('diff').hidden=!r.next;$('verify').hidden=!d.demo
   $('evidence').textContent=r.evidence.length?'':'No matching passages.'
   r.evidence.forEach((e,i)=>{
-   add('evidence','button',(r.citations.includes(i+1)?'Cited · ':'')+(i+1)+' · '+e.file+':'+e.line,'link').onclick=()=>send('source',i)
-   add('evidence','pre',e.body)
+   add('evidence','button',(r.citations.includes(i+1)?'Cited · ':'')+(i+1)+' · '+e.file+':'+e.line+' · Text '+Math.round(e.lexical*100)+'% · Vector '+Math.round(e.similarity*100)+'%','link').onclick=()=>send('source',i)
+   const details=add('evidence','details','');const label=document.createElement('summary');label.textContent='Show excerpt';const excerpt=document.createElement('pre');excerpt.textContent=e.body;details.append(label,excerpt)
   })
  }
  if(d.reviewed)$('apply').hidden=false
+ if(d.restored){
+  $('delivery').hidden=true
+  $('rollback').hidden=$('test').hidden=true
+  $('diff').hidden=false
+  $('decision').textContent='Original restored · save to keep it'
+ }
  if(d.applied){
+  $('delivery').hidden=d.demo
+  $('rollback').hidden=false
   $('diff').hidden=$('apply').hidden=$('test').hidden=true
   $('decision').textContent='Applied · save the file to verify'
  }

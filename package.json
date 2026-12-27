@@ -2,8 +2,8 @@
   "name": "resolveai",
   "displayName": "ResolveAI",
   "publisher": "hams1ka",
-  "version": "0.2.0",
-  "description": "Investigate a failure and review a one-file repair using Codex.",
+  "version": "0.4.0",
+  "description": "Diagnose incidents, compare test results and review repairs beside your source code.",
   "engines": {
     "vscode": "^1.90.0"
   },
@@ -32,7 +32,16 @@
         "command": "resolve.open",
         "title": "ResolveAI: Investigate Incident"
       }
-    ]
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "resolve.open",
+          "when": "resourceScheme == file",
+          "group": "navigation@50"
+        }
+      ]
+    }
   },
   "repository": {
     "type": "git",
