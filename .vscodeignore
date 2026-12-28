@@ -5,4 +5,6 @@ tests/**
 .vscodeignore
 *.vsix
 debug.log
+npm-debug.log*
+*.vsix.manifest
 docs/demo.mp4
