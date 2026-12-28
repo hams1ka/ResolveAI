@@ -2,7 +2,7 @@
 
 [![ResolveAI checks](https://github.com/hams1ka/ResolveAI/actions/workflows/checks.yml/badge.svg)](https://github.com/hams1ka/ResolveAI/actions/workflows/checks.yml)
 
-**VS Code · 0.4.1** &nbsp; / &nbsp; [Incident lab](#try-the-incident-lab) · [Live investigation](#investigate-your-code) · [Verification](#run-project-tests-in-docker) · [Draft pull requests](#github)
+**VS Code · 0.5.0** &nbsp; / &nbsp; [Release notes](CHANGELOG.md) · [Incident lab](#try-the-incident-lab) · [Live investigation](#investigate-your-code) · [Verification](#run-project-tests-in-docker) · [Draft pull requests](#github)
 
 A VS Code incident dashboard for tracking a reported failure through evidence, diagnosis, review and verification. Try the checkout outage without an API key or use Codex on an open source file.
 
