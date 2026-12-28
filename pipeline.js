@@ -41,12 +41,16 @@ async function collect(root,names){
     if(!/\.(md|log|txt|js|jsx|ts|tsx|mjs|cjs|py|go|java)$/i.test(name) ||
       /(^|[\\/])\.|secret|credential|password|token|private|\.min\./i.test(name)) continue
     try{
-      const file=await fs.realpath(path.resolve(root,name))
+      const candidate=path.resolve(root,name)
+      const file=await fs.realpath(candidate)
+      if(path.relative(candidate,file)!=='')continue
       const rel=path.relative(root,file)
       if(rel.startsWith('..')||path.isAbsolute(rel))continue
       const stat=await fs.stat(file)
       if(!stat.isFile()||stat.size>64000)continue
-      files[name]=(await fs.readFile(file,'utf8'))
+      const body=await fs.readFile(file,'utf8')
+      if(body.includes('\0'))continue
+      files[name]=body
         .replace(/^.*(?:api[_-]?key|authorization:|bearer |password\s*[:=]|gh[pousr]_|sk-).*/gim,'[redacted]')
     }catch{/* A deleted or unreadable file is not evidence. */}
   }
