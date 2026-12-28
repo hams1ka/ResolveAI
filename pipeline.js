@@ -51,7 +51,7 @@ async function collect(root,names){
       const body=await fs.readFile(file,'utf8')
       if(body.includes('\0'))continue
       files[name]=body
-        .replace(/^.*(?:api[_-]?key|authorization:|bearer |password\s*[:=]|gh[pousr]_|sk-).*/gim,'[redacted]')
+        .replace(/^.*(?:api[_-]?key|authorization\s*:|bearer |github_pat_|(?:access[_-]?token|client[_-]?secret|refresh[_-]?token)["']?\s*[:=]|password\s*[:=]|gh[pousr]_|sk-).*/gim,'[redacted]')
     }catch{/* A deleted or unreadable file is not evidence. */}
   }
   return files

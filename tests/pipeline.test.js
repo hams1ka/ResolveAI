@@ -76,3 +76,11 @@ test('skip binary data even under an accepted text extension',async t=>{
  await fs.writeFile(path.join(dir,'data.log'),'binary\\0data'.replace('\\0','\0'))
  assert.deepEqual(Object.keys(await collect(dir,['data.log'])),[])
 })
+
+test('redact credentials from log excerpts while preserving line numbers',async t=>{
+ const dir=await fs.mkdtemp(path.join(require('os').tmpdir(),'resolve-redact-'))
+ t.after(()=>fs.rm(dir,{recursive:true,force:true}))
+ await fs.writeFile(path.join(dir,'server.log'),'access_token=sample\n{"client_secret":"sample"}\nfailed')
+ const files=await collect(dir,['server.log'])
+ assert.equal(files['server.log'],'[redacted]\n[redacted]\nfailed')
+})
