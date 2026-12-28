@@ -86,17 +86,26 @@ async function prepare(p,request=api){
  const url=root+'/contents/'+file.split('/').map(encodeURIComponent).join('/')
  const original=await request(p.cwd,url+'?ref='+sha)
  const normalize=s=>s.replace(/\r\n/g,'\n')
- if(original.type!=='file'||original.encoding!=='base64'||normalize(Buffer.from(original.content,'base64').toString())!==normalize(p.source))
+ const remoteText=original.encoding==='base64'?Buffer.from(original.content,'base64').toString('utf8'):null
+ if(original.type!=='file'||remoteText===null||normalize(remoteText)!==normalize(p.source))
    throw Error('Original file differs from GitHub. Local changes will not be published.')
- return {repo,root,file,url,base,sha,blob:original.sha,branch:'resolveai/'+randomUUID(),content:p.applied}
+ // Keep the repository convention even when git autocrlf changed the checkout.
+ const crlf=remoteText.includes('\r\n')
+ if(crlf&&/(^|[^\r])\n/.test(remoteText))throw Error('Mixed line endings on GitHub. Review manually.')
+ const eol=crlf?'\r\n':'\n'
+ if(normalize(p.applied)===normalize(remoteText))throw Error('No content changes to publish.')
+ return {repo,root,file,url,base,sha,blob:original.sha,branch:'resolveai/'+randomUUID(),content:p.applied,eol}
 }
 async function publish(p,plan,request=api){
  if(await validate(p)!==plan.file||p.applied!==plan.content)throw Error('Review changed. Retry.')
  const {root,file,url,base,sha,branch,blob}=plan
  const title='Repair '+file
+ const content=plan.content.replace(/\r?\n/g,plan.eol)
+ const tip=await request(p.cwd,root+'/commits/'+encodeURIComponent(base))
+ if(tip.sha!==sha)throw Error('Remote branch changed during review. Sync and retry.')
  await request(p.cwd,root+'/git/refs',{ref:'refs/heads/'+branch,sha})
  try{
-   await request(p.cwd,url,{message:title,sha:blob,branch,content:Buffer.from(plan.content).toString('base64')})
+   await request(p.cwd,url,{message:title,sha:blob,branch,content:Buffer.from(content).toString('base64')})
    return (await request(p.cwd,root+'/pulls',{title,head:branch,base,draft:true,
      body:'Single-file change reviewed in ResolveAI. Verify the patch against repository CI before merging.'})).html_url
  }catch(e){throw Error('Remote branch '+branch+' created. '+e.message)}
