@@ -72,3 +72,12 @@ Build a VSIX with `npx @vscode/vsce package --no-dependencies --skip-license`.
 ### Optional live model check
 
 With an authenticated Codex executable on PATH, run `node tests/live.cjs`. This sends the four bundled checkout files and a sample incident to your configured model in three independent calls. Usage charges may apply. The check requires a cited assessment and an approved edit. It never executes the generated candidate. This check is excluded from CI.
+
+## Verification commands
+
+| Command | Scope |
+| --- | --- |
+| `npm test` | Offline suite. GitHub-hosted Linux runners also run a Docker check. |
+| `npm run test:docker` | Local Docker setup and container verification. May start Docker Desktop and download the Node image. |
+| `npm run test:external -- ../resolve-cases` | Controlled checks on the [two pinned library copies](docs/validation.md). |
+| `npm run test:live` | Sends the checkout fixture to Codex. Model usage charges may apply. |
