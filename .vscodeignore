@@ -5,3 +5,4 @@ tests/**
 .vscodeignore
 *.vsix
 debug.log
+docs/demo.mp4

@@ -6,6 +6,8 @@
 
 A VS Code incident dashboard for tracking a reported failure through evidence, diagnosis, review and verification. Try the checkout outage without an API key or use Codex on an open source file.
 
+[Watch the 49-second demo](docs/demo.mp4) · [See validation results and reproduce the tests](docs/validation.md)
+
 <img src="docs/incident.png" alt="ResolveAI dashboard with the webhook incident selected" width="700">
 
 ## Try the incident lab
