@@ -94,3 +94,11 @@ test('uncited live diagnoses stop before repair',async()=>{
  assert.equal(result.next,null)
  assert.match(result.reason,/citations/)
 })
+
+test('review must explain approval and include a verification plan',async()=>{
+ for(const [reason,verification,expected] of [['','test',null],['ok',' ',null],['ok','test','good']]){
+  const replies=[{cause:'failure',citations:[1]},{before:'bad',after:'good',verification},{approved:true,reason}]
+  const result=await investigate({cwd,file,source:'bad',files:{'a.md':'coupon'},incident:'coupon'},undefined,async()=>replies.shift())
+  assert.equal(result.next,expected)
+ }
+})

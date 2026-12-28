@@ -67,7 +67,7 @@ async function investigate({cwd,file,source,incident,files,offline,scenario,exec
     cause:'An order without a coupon reaches charge(). Reading percent on the missing coupon throws before a total can be returned.',
     citations:evidence.map((_,i)=>i+1)
   }:await call('Act as incident analyst. Return {cause:string,citations:number[]} citing relevant 1-based evidence indexes. State uncertainty.',context)
-  if(typeof diagnosis.cause!=='string'||!Array.isArray(diagnosis.citations))throw Error('Incomplete diagnosis. Retry.')
+  if(typeof diagnosis?.cause!=='string'||!diagnosis.cause.trim()||!Array.isArray(diagnosis.citations))throw Error('Incomplete diagnosis. Retry.')
   const citations=[...new Set(diagnosis.citations.filter(n=>Number.isInteger(n)&&evidence[n-1]))]
   diagnosis.citations=citations
   if(!offline&&!citations.length){
@@ -82,8 +82,14 @@ async function investigate({cwd,file,source,incident,files,offline,scenario,exec
   const review=!next?{approved:false,reason:'No supported repair.'}:offline?
     {approved:true,reason:scenario?.reason||'The fallback is zero. Existing numeric discounts still apply.'}:
     await call('Act as independent reviewer. Check correctness, regressions, data leaks and unrelated changes. Reject if uncertain. Return {approved:boolean,reason:string}.',{...context,candidate:next})
-  return {cause:diagnosis.cause,citations,evidence,verification:String(patch.verification||''),
-    reason:String(review.reason||''),next:review.approved===true&&next?next:null}
+  const verification=typeof patch.verification==='string'?patch.verification.trim():''
+  const reason=typeof review?.reason==='string'?review.reason.trim():''
+  if(review?.approved===true&&(!reason||!verification)){
+    return {cause:diagnosis.cause,citations,evidence,verification,next:null,
+      reason:'Review incomplete. A rationale and verification plan are required.'}
+  }
+  return {cause:diagnosis.cause,citations,evidence,verification,
+    reason:reason||'Review incomplete.',next:review?.approved===true&&next?next:null}
 }
 
 async function github(cwd,command=run){
