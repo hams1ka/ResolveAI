@@ -55,3 +55,9 @@ test('dashboard script parses and all static element references exist',async()=>
  new Function(script)
  for(const [,id] of script.matchAll(/\$\('([^']+)'\)/g))assert.ok(html.includes('id="'+id+'"'),id)
 })
+
+test('lookup matches natural language inside source identifiers',()=>{
+ const files={'a.js':'fetchInvoiceRecord', 'b.py':'fetch_invoice_record'}
+ assert.equal(retrieve(files,'invoice').filter(d=>d.lexical>0).length,2)
+ assert.equal(retrieve(files,'fetch_invoice_record')[0].file,'b.py')
+})

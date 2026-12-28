@@ -5,7 +5,11 @@ const {execFile}=require('node:child_process')
 const run=require('node:util').promisify(execFile)
 
 function terms(text){
-  return text.toLowerCase().match(/[a-z0-9_]{2,}/g)||[]
+  const tokens=text.match(/[a-zA-Z0-9_]{2,}/g)||[]
+  return tokens.flatMap(token=>{
+    const parts=token.replace(/([a-z0-9])([A-Z])/g,'$1 $2').split(/[_ ]+/)
+    return (parts.length>1?[token,...parts]:[token]).filter(x=>x.length>1).map(x=>x.toLowerCase())
+  })
 }
 
 // BM25 over bounded passages. Retain source coordinates for every citation.
