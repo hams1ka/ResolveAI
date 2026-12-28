@@ -68,7 +68,12 @@ async function investigate({cwd,file,source,incident,files,offline,scenario,exec
     citations:evidence.map((_,i)=>i+1)
   }:await call('Act as incident analyst. Return {cause:string,citations:number[]} citing relevant 1-based evidence indexes. State uncertainty.',context)
   if(typeof diagnosis.cause!=='string'||!Array.isArray(diagnosis.citations))throw Error('Incomplete diagnosis. Retry.')
-  const citations=diagnosis.citations.filter(n=>Number.isInteger(n)&&evidence[n-1])
+  const citations=[...new Set(diagnosis.citations.filter(n=>Number.isInteger(n)&&evidence[n-1]))]
+  diagnosis.citations=citations
+  if(!offline&&!citations.length){
+    return {cause:diagnosis.cause,citations,evidence,next:null,
+      reason:'No valid evidence citations. Repair withheld.',verification:'Add a relevant log or runbook and retry.'}
+  }
   emit('Designing repair')
   const patch=offline&&scenario?{...scenario,verification:"Save the applied edit and run all four cases against the demo file."}:offline?{before:'order.coupon.percent',after:'order.coupon?.percent ?? 0',verification:'Run node verify.js with and without a coupon.'}:
     await call('Act as repair engineer. Return {before:string,after:string,verification:string}. Replace one exact unique source substring. Empty before if uncertain.',{...context,diagnosis})

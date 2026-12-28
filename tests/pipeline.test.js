@@ -33,10 +33,11 @@ test('demo retrieves evidence and produces a working repair without model calls'
 })
 test('three agents share retrieved context and reviewer veto blocks edits',async()=>{
  const calls=[]
- const replies=[{cause:'Missing coupon',citations:[1,100]},{before:'bad',after:'good'},{approved:false,reason:'Needs tests'}]
+ const replies=[{cause:'Missing coupon',citations:[1,100,1,-1,'2']},{before:'bad',after:'good'},{approved:false,reason:'Needs tests'}]
  const result=await investigate({cwd,file,source:'bad',files:{'a.md':'coupon'},incident:'coupon'},undefined,
   async (_,task,data)=>{calls.push(data);return replies.shift()})
  assert.equal(calls.length,3)
+ assert.deepEqual(calls[1].diagnosis.citations,[1])
  assert.equal(calls[1].diagnosis.cause,'Missing coupon')
  assert.equal(calls[2].candidate,'good')
  assert.equal(result.next,null)
@@ -83,4 +84,13 @@ test('redact credentials from log excerpts while preserving line numbers',async 
  await fs.writeFile(path.join(dir,'server.log'),'access_token=sample\n{"client_secret":"sample"}\nfailed')
  const files=await collect(dir,['server.log'])
  assert.equal(files['server.log'],'[redacted]\n[redacted]\nfailed')
+})
+
+test('uncited live diagnoses stop before repair',async()=>{
+ let calls=0
+ const result=await investigate({cwd,file,source:'bad',files:{'a.md':'coupon'},incident:'coupon'},undefined,
+  async()=>{calls++;return {cause:'Theory',citations:[0,999]}})
+ assert.equal(calls,1)
+ assert.equal(result.next,null)
+ assert.match(result.reason,/citations/)
 })
