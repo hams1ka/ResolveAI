@@ -23,7 +23,12 @@ function ask(cwd, instructions, data, executable='codex') {
 }
 
 function propose(source, result) {
-  const {before, after} = result
+  let {before, after} = result
+  if(typeof before==='string'&&typeof after==='string'){
+    const eol=source.match(/\r?\n/)?.[0]||'\n'
+    if(!source.includes(before))before=before.replace(/\r?\n/g,eol)
+    after=after.replace(/\r?\n/g,eol)
+  }
   if (!before) return null
   if (typeof before !== 'string' || typeof after !== 'string' || before===after ||
       !source.includes(before) || source.indexOf(before)!==source.lastIndexOf(before))

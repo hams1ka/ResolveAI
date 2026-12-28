@@ -19,3 +19,9 @@ test('checkout fixture fails then recovers without losing discounts',()=>{
   assert.equal(mod.charge({cents:500}),500)
   assert.equal(mod.charge({cents:500,coupon:{percent:20}}),400)
 })
+
+test('multiline model edits preserve local line endings',()=>{
+ assert.equal(propose('a\r\nb\r\nc',{before:'a\nb',after:'x\ny'}),'x\r\ny\r\nc')
+ assert.equal(propose('a\nb',{before:'a\r\nb',after:'x\r\ny'}),'x\ny')
+ assert.throws(()=>propose('a\r\nb',{before:'a\nb',after:'a\r\nb'}))
+})
