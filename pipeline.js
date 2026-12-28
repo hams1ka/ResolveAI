@@ -38,7 +38,7 @@ function retrieve(files, query, limit=6){
 async function collect(root,names){
   const files=Object.create(null)
   for(const name of names.slice(0,120)){
-    if(!/\.(md|log|txt|js|ts|py|go|java)$/i.test(name) ||
+    if(!/\.(md|log|txt|js|jsx|ts|tsx|mjs|cjs|py|go|java)$/i.test(name) ||
       /(^|[\\/])\.|secret|credential|password|token|private|\.min\./i.test(name)) continue
     try{
       const file=await fs.realpath(path.resolve(root,name))

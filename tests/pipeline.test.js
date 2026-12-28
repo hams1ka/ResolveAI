@@ -61,3 +61,11 @@ test('lookup matches natural language inside source identifiers',()=>{
  assert.equal(retrieve(files,'invoice').filter(d=>d.lexical>0).length,2)
  assert.equal(retrieve(files,'fetch_invoice_record')[0].file,'b.py')
 })
+
+test('collect includes TSX, JSX and JS modules without minified files',async t=>{
+ const dir=await fs.mkdtemp(path.join(require('os').tmpdir(),'resolve-modules-'))
+ t.after(()=>fs.rm(dir,{recursive:true,force:true}))
+ const names=['App.tsx','view.jsx','test.cjs','server.mjs','lib.min.js']
+ for(const n of names)await fs.writeFile(path.join(dir,n),'sample')
+ assert.deepEqual(Object.keys(await collect(dir,names)),names.slice(0,4))
+})

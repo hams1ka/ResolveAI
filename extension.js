@@ -160,7 +160,7 @@ exports.activate=context=>{
       const events=[]
       send({start:true,file,offline})
       const names=demo?['incident.log','runbook.md','verify.js',file]:
-        (await v.workspace.findFiles(new v.RelativePattern(cwd,'**/*.{md,log,txt,js,ts,py,go,java}'),
+        (await v.workspace.findFiles(new v.RelativePattern(cwd,'**/*.{md,log,txt,js,jsx,ts,tsx,mjs,cjs,py,go,java}'),
         '**/{node_modules,dist,build,vendor,coverage,.git}/**',120)).map(u=>path.relative(cwd,u.fsPath))
       const files=await collect(cwd,names)
       const installed=v.extensions.getExtension('openai.chatgpt')
