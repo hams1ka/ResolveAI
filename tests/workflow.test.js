@@ -54,6 +54,7 @@ test('extension commands review, apply, verify, export and protect later edits',
     doc.text=fixed
     assert.equal((await action('rollback')).restored,true)
     assert.equal(doc.text,original)
+    assert.deepEqual((await action('clearHistory')).history,[])
   }finally{
     if(doc)await fs.rm(path.dirname(doc.fileName),{recursive:true,force:true})
   }

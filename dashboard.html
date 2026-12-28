@@ -70,7 +70,7 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--mint)}
 <section><h2 id="decision"></h2><p id="reason"></p><div class="actions"><button class="primary" id="diff">Review diff</button><button id="apply" hidden>Apply to editor</button><button id="rollback" hidden>Restore original</button></div></section>
 <section><h2>Verification</h2><p id="verification"></p><button id="verify" hidden>Test saved file</button><div id="delivery" hidden><div class="actions"><button id="sandbox">Test in Docker</button><button id="publish">Create draft PR</button></div><p class="sub">Save first. Docker runs Node tests. Publishing requires a separate confirmation.</p><p id="published"></p></div><pre id="test" hidden></pre></section>
 </div></div></div>
-<div id="recent" hidden><small>Local workspace</small><h1>Recent investigations</h1><p class="sub">Last 12 runs. Reports and code are excluded from history.</p><section id="list">No investigations yet.</section></div>
+<div id="recent" hidden><small>Local workspace</small><h1>Recent investigations</h1><p class="sub">Last 12 runs. Reports and code are excluded from history.</p><button id="clearHistory">Clear history</button><section id="list">No investigations yet.</section></div>
 <div id="git" hidden><small>First workspace folder</small><h1>Pull requests</h1><p class="sub">Uses your local GitHub CLI login to read open pull requests.</p>
 <button id="github">Refresh from GitHub</button>
 <section id="repository" hidden><h2 id="slug"></h2><p id="branch"></p><button id="compare">Compare pushed branch ↗</button><div id="pulls"></div></section></div>
@@ -78,7 +78,7 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--mint)}
 </main><script nonce="NONCE">
 const api=acquireVsCodeApi(), $=id=>document.getElementById(id)
 const send=(action,index)=>api.postMessage({action,index,text:action==='live'?$('report').value:''})
-for(const id of ['live','diff','apply','verify','github','compare','rollback','export','sandbox','publish'])$(id).onclick=()=>send(id)
+for(const id of ['clearHistory','live','diff','apply','verify','github','compare','rollback','export','sandbox','publish'])$(id).onclick=()=>send(id)
 for(const b of document.querySelectorAll('nav button'))b.onclick=()=>{
  for(const id of ['case','recent','git'])$(id).hidden=b.dataset.tab!==id
  document.querySelector('.selected').classList.remove('selected');b.classList.add('selected')
@@ -152,6 +152,7 @@ onmessage=({data:d})=>{
   $('decision').textContent='Applied · save the file to verify'
  }
  if('test'in d){$('test').hidden=false;$('test').textContent=d.test;$('test').className=d.passed?'ok':'bad'}
+ if(d.history?.length===0)$('list').textContent='No investigations yet.'
  if(d.history?.length){
   $('list').replaceChildren()
   d.history.forEach(h=>add('list','div',h.file+' · '+h.status+' · '+(h.offline?'Demo':'Codex')+' · '+new Date(h.time).toLocaleString(),'entry'))

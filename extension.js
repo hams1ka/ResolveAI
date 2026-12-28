@@ -33,6 +33,13 @@ exports.activate=context=>{
     busy=true
     send({busy:true,error:''})
     try{
+      if(action==='clearHistory'){
+        if(await v.window.showWarningMessage('Clear recent investigations for this workspace?',{modal:true},'Clear history')==='Clear history'){
+          await context.workspaceState.update('recent',[])
+          send({history:[]})
+        }
+        return
+      }
       if(action==='ready')return send({history:history()})
       if(action==='sandbox'||action==='publish'){
         const {sandbox,prepare,publish}=require('./delivery')
