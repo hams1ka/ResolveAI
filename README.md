@@ -2,7 +2,7 @@
 
 [![ResolveAI checks](https://github.com/hams1ka/ResolveAI/actions/workflows/checks.yml/badge.svg)](https://github.com/hams1ka/ResolveAI/actions/workflows/checks.yml)
 
-**VS Code · 0.5.0** &nbsp; / &nbsp; [Release notes](CHANGELOG.md) · [Incident lab](#try-the-incident-lab) · [Live investigation](#investigate-your-code) · [Verification](#run-project-tests-in-docker) · [Draft pull requests](#github)
+**VS Code · 0.6.0** &nbsp; / &nbsp; [Release notes](CHANGELOG.md) · [Incident lab](#try-the-incident-lab) · [Live investigation](#investigate-your-code) · [Verification](#run-project-tests-in-docker) · [Draft pull requests](#github)
 
 A VS Code incident dashboard for tracking a reported failure through evidence, diagnosis, review and verification. Try the checkout outage without an API key or use Codex on an open source file.
 
@@ -14,13 +14,18 @@ A VS Code incident dashboard for tracking a reported failure through evidence, d
 
 Use Node.js 22+ on PATH and desktop VS Code 1.90+. Open the repository and press **F5**, or install the VSIX and open a trusted folder. Right-click a source editor and choose **ResolveAI: Investigate Incident**. The command is also available in the Command Palette.
 
-Choose a scenario and click **Run simulation**. The lab runs each original and candidate in separate temporary directories with the same four inputs.
+Choose a scenario and click **Run simulation**. The lab runs each original and candidate in separate temporary directories with the same inputs for each pair.
 
 | Scenario | Failure | Original | Candidate |
 |---|---|---|---|
 | Checkout | Missing coupon causes HTTP 500 | 3/4 | 4/4 |
 | Webhooks | Retries credit the same payment twice | 2/4 | 4/4 |
 | Cache | Stale entries survive the expiry boundary | 2/4 | 4/4 |
+| Pagination | A partial final page disappears | 3/5 | 5/5 |
+| Retry policy | An exponential delay exceeds its ceiling | 3/5 | 5/5 |
+| Inventory | Zero stock incorrectly triggers a fallback | 3/5 | 5/5 |
+
+Run `npm run test:lab` to replay all six scenarios without VS Code. For machine-readable results use `node scripts/replay.cjs --json`. The command exits unsuccessfully if an original fixture fails to reproduce a problem or a proposed repair leaves a failing check. The 27 checks use fixed repairs and do not measure model accuracy.
 
 1. Inspect the test replay and open evidence excerpts. These are scripted scenarios with predefined diagnoses and patches. The pass counts come from executing Node.js.
 2. Select **Review diff**, then **Apply to editor**. Save the temporary source file. **Test saved file** reruns the checks on disk with your approval.

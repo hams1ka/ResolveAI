@@ -1,5 +1,11 @@
 # ResolveAI release notes
 
+## 0.6.0 · 2026-12-31
+
+- Added pagination, retry and inventory incidents to the offline lab.
+- Added terminal replay, JSON output and regression counts in reports.
+- Reject missing or mismatched case results and require each simulation to reproduce the failure before offering the edit.
+
 ## 0.5.0 · 2026-12-28
 
 - Search React, CommonJS and ES module files, including words inside camelCase and snake_case names.
