@@ -39,6 +39,15 @@ const scenarios=[
     cases:[['Before deadline',{ageMs:29999,ttlSeconds:30},true],['At deadline',{ageMs:30000,ttlSeconds:30},false],['Expired',{ageMs:30001,ttlSeconds:30},false],['Disabled',{ageMs:0,ttlSeconds:0},false]]
   }
 ]
+function parseChecks(stdout,s){
+  const rows=JSON.parse(stdout)
+  if(!Array.isArray(rows)||!rows.length||rows.length!==s.cases.length||
+    rows.some((r,i)=>!r||r.label!==s.cases[i][0]||r.expected!==s.cases[i][2]||
+      !Object.hasOwn(r,'actual')||r.pass!==(r.expected===r.actual))){
+    throw Error('Incomplete or inconsistent test output. Start a fresh simulation.')
+  }
+  return rows
+}
 function harness(s){
   return [
     'const check = require("./'+s.file+'").'+s.fn,
@@ -67,7 +76,7 @@ async function replay(index){
     try{
       const result=await run('node',['verify.js'],{cwd:dir,timeout:8000,windowsHide:true})
         .catch(e=>{if(e.code===1&&e.stdout)return e;throw e})
-      return JSON.parse(result.stdout)
+      return parseChecks(result.stdout,s)
     }finally{await fs.rm(dir,{recursive:true,force:true})}
   }
   const [before,after]=await Promise.all([execute(s.source),execute(propose(s.source,s))])
@@ -83,4 +92,4 @@ function report(p,status){
   return lines.concat('','## Verification',p.verification,'','Last recorded status · '+status,'',
     '## Activity',...p.events.map(e=>'- '+e)).join('\n')
 }
-module.exports={scenarios,materialize,replay,report}
+module.exports={parseChecks,scenarios,materialize,replay,report}

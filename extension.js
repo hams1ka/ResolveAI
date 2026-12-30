@@ -7,7 +7,7 @@ const run=promisify(require('node:child_process').execFile)
 const {investigate,collect,github}=require('./pipeline')
 
 exports.activate=context=>{
-  const {scenarios,materialize,replay,report}=require('./lab')
+  const {parseChecks,scenarios,materialize,replay,report}=require('./lab')
   let demoDir,fixture,current
   const register=d=>context.subscriptions.push(d)
   let panel,active,pending,repo,session,busy=false
@@ -131,8 +131,10 @@ exports.activate=context=>{
         if(await v.window.showWarningMessage('Run node verify.js in the temporary demo folder?',{modal:true},'Run tests')!=='Run tests')return
         try{
           const {stdout}=await run('node',['verify.js'],{cwd:pending.cwd,timeout:10000,windowsHide:true})
+          const checked=parseChecks(stdout,pending.fixture)
+          if(checked.some(r=>!r.pass))throw Error('Saved file failed verification.')
           await remember('Passed')
-          return send({test:JSON.parse(stdout).length+' / 4 checks passed on saved source',passed:true})
+          return send({test:checked.length+' / '+pending.fixture.cases.length+' checks passed on saved source',passed:true})
         }catch(e){
           await remember('Failed')
           let message=e.stderr||e.message
@@ -186,7 +188,7 @@ exports.activate=context=>{
           commits=log.stdout.trim().split(/\r?\n/).filter(Boolean)
         }catch{}
       }
-      pending={doc,source,cwd,demo,file,events,offline,rows,...result}
+      pending={doc,source,cwd,demo,fixture:demo?current:null,file,events,offline,rows,...result}
       await remember(result.next?'Proposed':'Held')
       send({result:{...result,next:!!result.next},demo,rows,commits})
     }catch(e){send({error:e.message.slice(0,600)})}

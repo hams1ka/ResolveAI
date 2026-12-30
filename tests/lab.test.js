@@ -23,3 +23,13 @@ scenarios.forEach((s,index)=>test(s.name+' reproduces a failure and passes all c
 test('automatic replay rejects arbitrary payloads',async()=>{
   for(const id of [-1,'0',null,42,{source:'bad'}])await assert.rejects(replay(id),/Unknown scenario/)
 })
+
+test('verification rejects missing cases, wrong labels and false passes',()=>{
+ const {parseChecks}=require('../lab')
+ const fixture={cases:[['discount',null,12]]}
+ const row={label:'discount',expected:12,actual:12,pass:true}
+ for(const invalid of [[],[row,row],[{...row,label:'other'}],[{...row,actual:0}]]){
+   assert.throws(()=>parseChecks(JSON.stringify(invalid),fixture),/inconsistent/)
+ }
+ assert.deepEqual(parseChecks(JSON.stringify([row]),fixture),[row])
+})
