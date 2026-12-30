@@ -72,7 +72,7 @@ input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid
 <table><thead><tr><th>Case</th><th>Expected</th><th>Before</th><th>After</th></tr></thead><tbody id="matrix"></tbody></table>
 <p class="sub">Replay uses temporary copies. Test the saved file separately after applying.</p></section>
 <section id="changes" hidden><h2>Recent file changes</h2><div id="commits"></div></section>
-<section><h2>Root cause</h2><p id="cause"></p><small>Hybrid search · BM25 + concept vectors</small><div id="evidence"></div></section>
+<section><h2>Root cause</h2><p id="cause"></p><small>Hybrid search · BM25 + concept vectors</small><div class="filter"><input type="search" id="findEvidence" placeholder="Search files and excerpts" aria-label="Search evidence"><label><input type="checkbox" id="onlyCited"> Cited only</label></div><div id="evidence"></div></section>
 <section><h2 id="decision"></h2><p id="reason"></p><div class="actions"><button class="primary" id="diff">Review diff</button><button id="apply" hidden>Apply to editor</button><button id="rollback" hidden>Restore original</button></div></section>
 <section><h2>Verification</h2><p id="verification"></p><button id="verify" hidden>Test saved file</button><div id="delivery" hidden><div class="actions"><button id="sandbox">Test in Docker</button><button id="publish">Create draft PR</button></div><p class="sub">Save first. Docker runs Node tests. Publishing requires a separate confirmation.</p><p id="published"></p></div><pre id="test" hidden></pre></section>
 </div></div></div>
@@ -133,6 +133,17 @@ function showHistory(){
  matches.forEach(h=>add('list','div',h.file+' · '+h.status+' · '+(h.offline?'Demo':'Codex')+' · '+new Date(h.time).toLocaleString(),'entry'))
 }
 $('findRun').oninput=$('runMode').onchange=showHistory
+function filterEvidence(){
+ const q=$('findEvidence').value.toLowerCase().trim()
+ const entries=[...$('evidence').children]
+ let count=0
+ for(const el of entries){
+  el.hidden=($('onlyCited').checked&&!el.classList.contains('cited'))||!el.textContent.toLowerCase().includes(q)
+  if(!el.hidden)count++
+ }
+ if(entries.length)$('summary').textContent=count+' of '+entries.length+' passages · '+entries.filter(e=>e.classList.contains('cited')).length+' cited'
+}
+$('onlyCited').onchange=$('findEvidence').oninput=filterEvidence
 let step=0
 function progress(n){document.querySelectorAll('.steps span').forEach((s,i)=>s.classList.toggle('done',i<n))}
 onmessage=({data:d})=>{
@@ -159,9 +170,11 @@ onmessage=({data:d})=>{
   $('decision').textContent=r.next?'Ready for your review':'Change held'
   $('diff').hidden=!r.next;$('verify').hidden=!d.demo
   $('evidence').textContent=r.evidence.length?'':'No matching passages.'
+  $('findEvidence').value='';$('onlyCited').checked=false
   r.evidence.forEach((e,i)=>{
-   add('evidence','button',(r.citations.includes(i+1)?'Cited · ':'')+(i+1)+' · '+e.file+':'+e.line+' · Text '+Math.round(e.lexical*100)+'% · Vector '+Math.round(e.similarity*100)+'%','link').onclick=()=>send('source',i)
-   const details=add('evidence','details','');const label=document.createElement('summary');label.textContent='Show excerpt';const excerpt=document.createElement('pre');excerpt.textContent=e.body;details.append(label,excerpt)
+   const entry=add('evidence','div','',r.citations.includes(i+1)?'cited':'')
+   const link=add('evidence','button',(r.citations.includes(i+1)?'Cited · ':'')+(i+1)+' · '+e.file+':'+e.line+' · Text '+Math.round(e.lexical*100)+'% · Vector '+Math.round(e.similarity*100)+'%','link');link.onclick=()=>send('source',i)
+   const details=add('evidence','details','');const label=document.createElement('summary');label.textContent='Show excerpt';const excerpt=document.createElement('pre');excerpt.textContent=e.body;details.append(label,excerpt);entry.append(link,details)
   })
  }
  if(d.reviewed)$('apply').hidden=false
