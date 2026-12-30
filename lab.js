@@ -60,6 +60,18 @@ const scenarios=[
     before:'1000 * 2 ** attempt',after:'Math.min(30000, 1000 * 2 ** attempt)',
     reason:'The cap leaves early retries unchanged and bounds later delays.',
     cases:[['First',0,1000],['Second',1,2000],['Below ceiling',4,16000],['First capped',5,30000],['Late retry',10,30000]]
+  },
+  {
+    name:'Inventory',file:'stock.js',fn:'available',failures:2,
+    incident:'Inventory shows items for sale when the warehouse explicitly reports zero units.',
+    log:'stock=0 default=12 displayed=12 expected=0',
+    rule:'Preserve zero stock. Only missing and null inventory values fall back to the default.',
+    source:'exports.available = item => item.stock || item.fallback\n',
+    cause:'A logical OR treats an explicit zero as a missing quantity.',
+    before:'item.stock || item.fallback',after:'item.stock ?? item.fallback',
+    reason:'Nullish coalescing preserves valid zero inventory and still handles absent data.',
+    cases:[['Sold out',{stock:0,fallback:12},0],['One reserved',{stock:0,fallback:1},0],
+      ['Stocked',{stock:7,fallback:3},7],['Unknown',{stock:null,fallback:8},8],['Missing',{fallback:2},2]]
   }
 ]
 function parseChecks(stdout,s){
