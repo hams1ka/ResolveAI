@@ -17,6 +17,8 @@ scenarios.forEach((s,index)=>test(s.name+' reproduces a failure and passes all c
     assert.ok(rows.every(row=>row.passes))
     const draft=report({...r,rows,offline:true,events:['Reviewed'],file:s.file},'Proposed')
     assert.ok(draft.includes(s.cause)&&draft.includes('Reviewed')&&draft.includes('Proposed'))
+    assert.ok(draft.includes('Candidate '+rows.length+'/'+rows.length))
+    assert.ok(draft.includes('Regressions 0'))
     assert.ok(!draft.includes(s.source))
   }finally{await fs.rm(cwd,{recursive:true,force:true})}
 }))

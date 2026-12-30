@@ -128,8 +128,13 @@ function report(p,status){
     p.offline?'Offline simulation · predefined repair':'Codex investigation · model-generated assessment',
     '','## Diagnosis',p.cause,'','## Review',p.reason,'','## Evidence']
   p.evidence.forEach((e,i)=>lines.push('- '+(i+1)+'. '+e.file+':'+e.line+(p.citations.includes(i+1)?' (cited)':'')))
-  if(p.rows)lines.push('','## Fixture replay','','| Check | Expected | Original | Candidate |','|---|---|---|---|',
+  if(p.rows){
+    const s=summarize(p.rows)
+    lines.push('','## Fixture replay','',
+      'Original '+s.before+'/'+s.total+' · Candidate '+s.after+'/'+s.total+' · Repaired '+s.repaired+' · Regressions '+s.regressions,
+      '','| Check | Expected | Original | Candidate |','|---|---|---|---|',
     ...p.rows.map(r=>'| '+[r.label,r.expected,r.actual,r.fixed].join(' | ')+' |'))
+  }
   return lines.concat('','## Verification',p.verification,'','Last recorded status · '+status,'',
     '## Activity',...p.events.map(e=>'- '+e)).join('\n')
 }
