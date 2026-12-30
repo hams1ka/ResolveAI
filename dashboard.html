@@ -41,6 +41,11 @@ progress{display:block;width:100%;height:7px;accent-color:#78e8c2;margin:7px 0}
 #stage{color:var(--mint)}.tools{position:sticky;top:0;z-index:1;background:#101319;padding:8px 0}
 details{margin:8px 0}summary{cursor:pointer;color:var(--mint)}
 @media(max-width:400px){section{padding:11px}table{font-size:11px}nav{gap:4px}}
+input[type=search]{width:100%;min-width:0;padding:10px 12px;border:1px solid #47556a;border-radius:8px;background:#101319;color:inherit;font:inherit}
+input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
+.filter{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0;align-items:center}
+.filter input[type=search]{flex:2 1 160px}
+.filter select{flex:1 1 122px}
 </style></head>
 <body><main>
 <header><strong><svg width="30" height="30" viewBox="0 0 30 30"><rect width="30" height="30" rx="9" fill="#78e8c2"/><path d="M5 15h5l3-8 4 16 3-8h5" fill="none" stroke="#102922" stroke-width="2.4" stroke-linejoin="round"/></svg>ResolveAI</strong>
@@ -70,7 +75,7 @@ details{margin:8px 0}summary{cursor:pointer;color:var(--mint)}
 <section><h2 id="decision"></h2><p id="reason"></p><div class="actions"><button class="primary" id="diff">Review diff</button><button id="apply" hidden>Apply to editor</button><button id="rollback" hidden>Restore original</button></div></section>
 <section><h2>Verification</h2><p id="verification"></p><button id="verify" hidden>Test saved file</button><div id="delivery" hidden><div class="actions"><button id="sandbox">Test in Docker</button><button id="publish">Create draft PR</button></div><p class="sub">Save first. Docker runs Node tests. Publishing requires a separate confirmation.</p><p id="published"></p></div><pre id="test" hidden></pre></section>
 </div></div></div>
-<div id="recent" hidden><small>Local workspace</small><h1>Recent investigations</h1><p class="sub">Last 12 runs. Reports and code are excluded from history.</p><button id="clearHistory">Clear history</button><section id="list">No investigations yet.</section></div>
+<div id="recent" hidden><small>Local workspace</small><h1>Recent investigations</h1><p class="sub">Last 12 runs. Reports and code are excluded from history.</p><div class="filter"><input id="findRun" type="search" aria-label="Search history by file or status" placeholder="Find file or status"><select id="runMode" aria-label="Investigation mode"><option value="">All runs</option><option>Demo</option><option>Codex</option></select></div><button id="clearHistory">Clear history</button><section id="list">No investigations yet.</section></div>
 <div id="git" hidden><small>First workspace folder</small><h1>Pull requests</h1><p class="sub">Uses your local GitHub CLI login to read open pull requests.</p>
 <button id="github">Refresh from GitHub</button>
 <section id="repository" hidden><h2 id="slug"></h2><p id="branch"></p><button id="compare">Compare pushed branch ↗</button><div id="pulls"></div></section></div>
@@ -107,6 +112,14 @@ function renderReplay(rows){
   }
  }
 }
+let recent=[]
+function showHistory(){
+ const q=$('findRun').value.trim().toLowerCase(),mode=$('runMode').value
+ const matches=recent.filter(h=>(!mode||(h.offline?'Demo':'Codex')===mode)&&(h.file+' '+h.status).toLowerCase().includes(q))
+ $('list').textContent=matches.length?'':recent.length?'No matching investigations.':'No investigations yet.'
+ matches.forEach(h=>add('list','div',h.file+' · '+h.status+' · '+(h.offline?'Demo':'Codex')+' · '+new Date(h.time).toLocaleString(),'entry'))
+}
+$('findRun').oninput=$('runMode').onchange=showHistory
 let step=0
 function progress(n){document.querySelectorAll('.steps span').forEach((s,i)=>s.classList.toggle('done',i<n))}
 onmessage=({data:d})=>{
@@ -152,11 +165,7 @@ onmessage=({data:d})=>{
   $('decision').textContent='Applied · save the file to verify'
  }
  if('test'in d){$('test').hidden=false;$('test').textContent=d.test;$('test').className=d.passed?'ok':'bad'}
- if(d.history?.length===0)$('list').textContent='No investigations yet.'
- if(d.history?.length){
-  $('list').replaceChildren()
-  d.history.forEach(h=>add('list','div',h.file+' · '+h.status+' · '+(h.offline?'Demo':'Codex')+' · '+new Date(h.time).toLocaleString(),'entry'))
- }
+ if(Array.isArray(d.history)){recent=d.history;showHistory()}
  if(d.repo){
   $('repository').hidden=false;$('slug').textContent=d.repo.repo;$('branch').textContent='Branch · '+d.repo.branch
   $('pulls').textContent=d.repo.pulls.length?'':'No open pull requests.'
