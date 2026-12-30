@@ -33,3 +33,14 @@ test('verification rejects missing cases, wrong labels and false passes',()=>{
  }
  assert.deepEqual(parseChecks(JSON.stringify([row]),fixture),[row])
 })
+
+test('verification requires a reproduced failure and rejects regressions',()=>{
+ const {summarize}=require('../lab')
+ const ok={pass:true,passes:true},fix={pass:false,passes:true},broken={pass:true,passes:false}
+ assert.equal(summarize([]).verified,false)
+ assert.equal(summarize([ok]).verified,false)
+ assert.equal(summarize([ok,fix]).verified,true)
+ const mixed=summarize([fix,broken])
+ assert.equal(mixed.verified,false)
+ assert.equal(mixed.regressions,1)
+})

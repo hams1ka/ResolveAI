@@ -7,7 +7,7 @@ const run=promisify(require('node:child_process').execFile)
 const {investigate,collect,github}=require('./pipeline')
 
 exports.activate=context=>{
-  const {parseChecks,scenarios,materialize,replay,report}=require('./lab')
+  const {summarize,parseChecks,scenarios,materialize,replay,report}=require('./lab')
   let demoDir,fixture,current
   const register=d=>context.subscriptions.push(d)
   let panel,active,pending,repo,session,busy=false
@@ -180,7 +180,10 @@ exports.activate=context=>{
       if(offline){
         send({stage:'Running original and candidate in separate temporary folders'})
         rows=await replay(index)
-        if(rows.some(r=>!r.passes))result.next=null
+        if(!summarize(rows).verified){
+          result.next=null
+          result.reason='Replay must reproduce a failure and pass every candidate check.'
+        }
         events.push(new Date().toISOString()+' · Replayed '+rows.length+' checks')
       }else if(!demo){
         try{

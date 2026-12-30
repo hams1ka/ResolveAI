@@ -117,6 +117,12 @@ async function replay(index){
   const [before,after]=await Promise.all([execute(s.source),execute(propose(s.source,s))])
   return before.map((b,i)=>({...b,fixed:after[i].actual,passes:after[i].pass}))
 }
+function summarize(rows){
+ const before=rows.filter(r=>r.pass).length
+ const after=rows.filter(r=>r.passes).length
+ return {total:rows.length,before,after,repaired:rows.filter(r=>!r.pass&&r.passes).length,
+   regressions:rows.filter(r=>r.pass&&!r.passes).length,verified:before<rows.length&&after===rows.length}
+}
 function report(p,status){
   const lines=['# Incident review · '+p.file,'',new Date().toISOString(),'',
     p.offline?'Offline simulation · predefined repair':'Codex investigation · model-generated assessment',
@@ -127,4 +133,4 @@ function report(p,status){
   return lines.concat('','## Verification',p.verification,'','Last recorded status · '+status,'',
     '## Activity',...p.events.map(e=>'- '+e)).join('\n')
 }
-module.exports={parseChecks,scenarios,materialize,replay,report}
+module.exports={summarize,parseChecks,scenarios,materialize,replay,report}
