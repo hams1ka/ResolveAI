@@ -68,6 +68,7 @@ input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid
 <div class="row tools"><small id="summary"></small><button id="export">Draft report ↗</button></div>
 <section id="replay" hidden><div class="row"><h2>Test replay</h2><span class="tag" id="delta"></span></div>
 <div class="meters"><div id="original"></div><div id="candidate"></div></div>
+<div class="filter"><select id="caseFilter" aria-label="Filter replay checks"><option value="all">All checks</option><option value="before">Failed before</option><option value="after">Failed after</option><option value="fixed">Repaired</option></select><span class="sub" role="status" id="caseCount"></span></div>
 <table><thead><tr><th>Case</th><th>Expected</th><th>Before</th><th>After</th></tr></thead><tbody id="matrix"></tbody></table>
 <p class="sub">Replay uses temporary copies. Test the saved file separately after applying.</p></section>
 <section id="changes" hidden><h2>Recent file changes</h2><div id="commits"></div></section>
@@ -93,6 +94,14 @@ function add(parent,tag,text,cls){
 }
 $('offline').onclick=()=>send('offline',$('scenario').selectedIndex)
 $('scenario').onchange=()=>{$('brief').textContent=['Reproduce an HTTP 500 for an order without a discount.','Find out why retries double the amount credited to a ledger.','Trace an inventory cache hit at the exact expiry deadline.'][$('scenario').selectedIndex]}
+function filterChecks(){
+ const filter=$('caseFilter').value
+ const cases=[...$('matrix').rows]
+ for(const row of cases)row.hidden=filter!=='all'&&!row.classList.contains(filter)
+ const count=cases.filter(row=>!row.hidden).length
+ $('caseCount').textContent=count?count+' of '+cases.length+' shown':'No checks match this filter.'
+}
+$('caseFilter').onchange=filterChecks
 function renderReplay(rows){
  $('replay').hidden=!rows
  if(!rows)return
@@ -107,10 +116,14 @@ function renderReplay(rows){
  $('matrix').replaceChildren()
  for(const r of rows){
   const row=add('matrix','tr','')
+  if(!r.pass)row.classList.add('before')
+  if(!r.passes)row.classList.add('after')
+  if(!r.pass&&r.passes)row.classList.add('fixed')
   for(const [value,cls] of [[r.label,''],[r.expected,''],[r.actual,r.pass?'ok':'bad'],[r.fixed,r.passes?'ok':'bad']]){
    const cell=document.createElement('td');cell.textContent=String(value);cell.className=cls;row.append(cell)
   }
  }
+ $('caseFilter').value='all';filterChecks()
 }
 let recent=[]
 function showHistory(){
