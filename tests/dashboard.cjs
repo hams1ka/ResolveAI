@@ -18,6 +18,15 @@ test('dashboard interactions at sidebar width',async t=>{
  const event=data=>page.evaluate(data=>window.onmessage({data}),data)
  const last=()=>page.evaluate(()=>window.lastMessage)
  assert.equal((await last()).action,'ready')
+ const {scenarios}=require('../lab')
+ await event({catalog:scenarios.map(s=>({name:s.name,incident:s.incident,count:s.cases.length}))})
+ for(const [index,s] of scenarios.entries()){
+  await page.selectOption('#scenario',{index})
+  assert.equal(await page.innerText('#brief'),s.incident)
+  assert.equal(await page.innerText('#size'),s.cases.length+' checks')
+  await page.click('#offline')
+  assert.equal((await last()).index,index)
+ }
  await page.fill('#report','failed')
  assert.match(await page.innerText('#reportCount'),/^6 /)
  await page.press('#report','Control+Enter')
