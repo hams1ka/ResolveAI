@@ -61,8 +61,8 @@ input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid
 <p class="sub">Scripted repairs · 4 real checks per scenario · temporary files</p></section>
 <p class="sub">Select a source file in the editor, then describe what went wrong.</p>
 <section><label for="report">Incident report</label>
-<textarea id="report" maxlength="6000" placeholder="What failed? Include expected behavior and redacted error logs."></textarea>
-<div class="actions"><button class="primary" id="live">Investigate with Codex</button></div>
+<textarea aria-describedby="reportCount" id="report" maxlength="6000" placeholder="What failed? Include expected behavior and redacted error logs."></textarea><div class="row"><span class="sub" id="reportCount">0 / 6,000 characters</span><button id="clearReport" type="button">Clear report</button></div>
+<div class="actions"><button class="primary" id="live" aria-keyshortcuts="Control+Enter Meta+Enter" title="Ctrl or Command + Enter">Investigate with Codex</button></div>
 <p class="sub" style="margin:12px 0 0">Live mode sends selected code and evidence to Codex after confirmation.</p></section>
 <div id="work" hidden><div class="row"><span id="file"></span><span class="tag" id="mode"></span></div>
 <div class="steps"><span>Retrieve</span><span>Diagnose</span><span>Repair</span><span>Review</span></div>
@@ -86,6 +86,16 @@ input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid
 
 </main><script nonce="NONCE">
 const api=acquireVsCodeApi(), $=id=>document.getElementById(id)
+function updateCount(){
+ $('reportCount').textContent=$('report').value.length.toLocaleString('en-US')+' / 6,000 characters'
+}
+$('report').oninput=updateCount
+$('clearReport').onclick=()=>{$('report').value='';updateCount();$('report').focus()}
+$('report').onkeydown=e=>{
+ if((e.ctrlKey||e.metaKey)&&e.key==='Enter'&&!e.repeat&&!e.isComposing&&$('report').value.trim()){
+  e.preventDefault();$('live').click()
+ }
+}
 const send=(action,index)=>api.postMessage({action,index,text:action==='live'?$('report').value:''})
 for(const id of ['clearHistory','live','diff','apply','verify','github','compare','rollback','export','sandbox','publish'])$(id).onclick=()=>send(id)
 const views=[...document.querySelectorAll('nav button')]
