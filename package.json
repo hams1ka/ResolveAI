@@ -17,7 +17,8 @@
     "test": "node --test tests/*.test.js",
     "test:live": "node tests/live.cjs",
     "test:external": "node tests/external.cjs",
-    "test:docker": "node scripts/check-docker.cjs"
+    "test:docker": "node scripts/check-docker.cjs",
+    "test:lab": "node scripts/replay.cjs"
   },
   "contributes": {
     "views": {
