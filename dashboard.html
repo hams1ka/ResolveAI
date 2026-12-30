@@ -56,9 +56,9 @@ input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid
 <div id="case">
 <small>Incident workspace · 0.4</small><h1>Trace a failure</h1>
 <section class="lab"><div class="row"><label for="scenario">Incident lab</label><span class="tag">Offline</span></div>
-<div class="actions"><select id="scenario"><option>Checkout · missing coupon</option><option>Webhooks · duplicate payment</option><option>Cache · stale inventory</option></select><button class="primary" id="offline">Run simulation</button></div>
-<p id="brief">Reproduce an HTTP 500 for an order without a discount.</p>
-<p class="sub">Scripted repairs · 4 real checks per scenario · temporary files</p></section>
+<div class="actions"><select id="scenario" disabled></select><button class="primary" id="offline" disabled>Run simulation</button></div>
+<p id="brief">Loading scenarios…</p>
+<p class="sub">Scripted repairs · <span id="size"></span> · temporary files</p></section>
 <p class="sub">Select a source file in the editor, then describe what went wrong.</p>
 <section><label for="report">Incident report</label>
 <textarea aria-describedby="reportCount" id="report" maxlength="6000" placeholder="What failed? Include expected behavior and redacted error logs."></textarea><div class="row"><span class="sub" id="reportCount">0 / 6,000 characters</span><button id="clearReport" type="button">Clear report</button></div>
@@ -116,7 +116,12 @@ function add(parent,tag,text,cls){
  const el=document.createElement(tag);el.textContent=text;el.className=cls||'';$(parent).append(el);return el
 }
 $('offline').onclick=()=>send('offline',$('scenario').selectedIndex)
-$('scenario').onchange=()=>{$('brief').textContent=['Reproduce an HTTP 500 for an order without a discount.','Find out why retries double the amount credited to a ledger.','Trace an inventory cache hit at the exact expiry deadline.'][$('scenario').selectedIndex]}
+let catalog=[]
+$('scenario').onchange=()=>{
+ const s=catalog[$('scenario').selectedIndex]
+ $('brief').textContent=s?.incident||'No scenarios available.'
+ $('size').textContent=s?s.count+' checks':''
+}
 function filterChecks(){
  const filter=$('caseFilter').value
  const cases=[...$('matrix').rows]
@@ -171,8 +176,15 @@ $('dismiss').onclick=()=>{$('notice').hidden=true;$('error').textContent=''}
 let step=0
 function progress(n){document.querySelectorAll('.steps span').forEach((s,i)=>s.classList.toggle('done',i<n))}
 onmessage=({data:d})=>{
- if('busy' in d)$('scenario').disabled=d.busy
+ if(d.catalog){
+  catalog=d.catalog
+  $('scenario').replaceChildren(...catalog.map(s=>new Option(s.name)))
+  $('scenario').onchange()
+  $('scenario').disabled=$('offline').disabled=!catalog.length
+ }
+ if('busy' in d)$('scenario').disabled=d.busy||!catalog.length
  if('busy' in d)document.querySelectorAll('button:not([data-tab])').forEach(b=>b.disabled=d.busy)
+ if(!catalog.length)$('offline').disabled=true
  if('error'in d){$('error').textContent=d.error;$('notice').hidden=!d.error}
  if(d.error)$('stage').textContent=''
  if(d.published){$('published').textContent=d.published;$('publish').hidden=true}

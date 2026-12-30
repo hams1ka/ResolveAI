@@ -40,7 +40,7 @@ exports.activate=context=>{
         }
         return
       }
-      if(action==='ready')return send({history:history()})
+      if(action==='ready')return send({history:history(),catalog:scenarios.map(s=>({name:s.name,incident:s.incident,count:s.cases.length}))})
       if(action==='sandbox'||action==='publish'){
         const {sandbox,prepare,publish}=require('./delivery')
         if(!pending?.applied||pending.demo)throw Error('Apply a workspace repair first.')
