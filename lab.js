@@ -49,6 +49,17 @@ const scenarios=[
     reason:'Round up for partial pages. This assumes a positive page size.',
     cases:[['No results',{total:0,size:10},0],['One item',{total:1,size:10},1],
       ['Exact page',{total:10,size:10},1],['Remainder',{total:21,size:10},3],['Full pages',{total:30,size:10},3]]
+  },
+  {
+    name:'Retry policy',file:'retry.js',fn:'delay',failures:2,
+    incident:'Retry delay exceeds the configured 30 second ceiling after repeated timeouts.',
+    log:'worker retry=6 delay=64000ms max=30000ms',
+    rule:'Start with one second, double after each failure and cap at 30 seconds.',
+    source:'exports.delay = attempt => 1000 * 2 ** attempt\n',
+    cause:'The retry calculation doubles on every attempt without a ceiling.',
+    before:'1000 * 2 ** attempt',after:'Math.min(30000, 1000 * 2 ** attempt)',
+    reason:'The cap leaves early retries unchanged and bounds later delays.',
+    cases:[['First',0,1000],['Second',1,2000],['Below ceiling',4,16000],['First capped',5,30000],['Late retry',10,30000]]
   }
 ]
 function parseChecks(stdout,s){
