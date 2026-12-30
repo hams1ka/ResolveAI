@@ -81,3 +81,11 @@ With an authenticated Codex executable on PATH, run `node tests/live.cjs`. This 
 | `npm run test:docker` | Local Docker setup and container verification. May start Docker Desktop and download the Node image. |
 | `npm run test:external -- ../resolve-cases` | Controlled checks on the [two pinned library copies](docs/validation.md). |
 | `npm run test:live` | Sends the checkout fixture to Codex. Model usage charges may apply. |
+
+## Dashboard shortcuts and browser checks
+
+Use **Ctrl+Enter** or **Command+Enter** in a nonempty report to start the normal investigation confirmation. **Clear report** removes the input. With a navigation button focused, use the arrow keys, Home or End to switch views.
+
+Filter replay rows by failure or repair status. Search evidence by filename or excerpt and enable **Cited only** to inspect the diagnosis. The History view supports file, status and run-mode filters.
+
+For the optional browser check, install Edge and run `npm install --no-save --package-lock=false playwright-core`, then `node --test tests/dashboard.cjs`. Set `BROWSER_CHANNEL=chrome` for Chrome. The test exercises the actual dashboard HTML at 420 pixels wide using a simulated VS Code message bridge. It makes no model calls.
