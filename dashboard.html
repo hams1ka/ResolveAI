@@ -49,7 +49,7 @@ input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid
 </style></head>
 <body><main>
 <header><strong><svg width="30" height="30" viewBox="0 0 30 30"><rect width="30" height="30" rx="9" fill="#78e8c2"/><path d="M5 15h5l3-8 4 16 3-8h5" fill="none" stroke="#102922" stroke-width="2.4" stroke-linejoin="round"/></svg>ResolveAI</strong>
-<nav><button class="selected" data-tab="case">Investigate</button><button data-tab="recent">History</button><button data-tab="git">GitHub</button></nav></header>
+<nav aria-label="Workspace views"><button aria-current="page" class="selected" data-tab="case">Investigate</button><button data-tab="recent">History</button><button data-tab="git">GitHub</button></nav></header>
 <div id="case">
 <small>Incident workspace · 0.4</small><h1>Trace a failure</h1>
 <section class="lab"><div class="row"><label for="scenario">Incident lab</label><span class="tag">Offline</span></div>
@@ -85,9 +85,19 @@ input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid
 const api=acquireVsCodeApi(), $=id=>document.getElementById(id)
 const send=(action,index)=>api.postMessage({action,index,text:action==='live'?$('report').value:''})
 for(const id of ['clearHistory','live','diff','apply','verify','github','compare','rollback','export','sandbox','publish'])$(id).onclick=()=>send(id)
-for(const b of document.querySelectorAll('nav button'))b.onclick=()=>{
+const views=[...document.querySelectorAll('nav button')]
+for(const [index,b] of views.entries()){
+ b.onkeydown=e=>{
+  const target={ArrowLeft:(index+views.length-1)%views.length,ArrowRight:(index+1)%views.length,Home:0,End:views.length-1}[e.key]
+  if(!Number.isInteger(target))return
+  e.preventDefault();views[target].focus();views[target].click()
+ }
+ b.onclick=()=>{
+ for(const view of views)view.removeAttribute('aria-current')
+ b.setAttribute('aria-current','page')
  for(const id of ['case','recent','git'])$(id).hidden=b.dataset.tab!==id
  document.querySelector('.selected').classList.remove('selected');b.classList.add('selected')
+ }
 }
 function add(parent,tag,text,cls){
  const el=document.createElement(tag);el.textContent=text;el.className=cls||'';$(parent).append(el);return el
@@ -111,7 +121,7 @@ function renderReplay(rows){
   $(id).replaceChildren()
   add(id,'small',label)
   add(id,'b',n+' / '+rows.length,n===rows.length?'ok':'bad')
-  const meter=add(id,'progress','');meter.max=rows.length;meter.value=n
+  const meter=add(id,'progress','');meter.setAttribute('aria-label',label+' checks passed');meter.max=rows.length;meter.value=n
  }
  $('matrix').replaceChildren()
  for(const r of rows){
