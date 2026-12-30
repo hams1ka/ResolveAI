@@ -37,6 +37,18 @@ const scenarios=[
     before:'entry.ageMs <=',after:'entry.ageMs <',
     reason:'A strict boundary expires the entry at the deadline while preserving earlier hits.',
     cases:[['Before deadline',{ageMs:29999,ttlSeconds:30},true],['At deadline',{ageMs:30000,ttlSeconds:30},false],['Expired',{ageMs:30001,ttlSeconds:30},false],['Disabled',{ageMs:0,ttlSeconds:0},false]]
+  },
+  {
+    name:'Pagination',file:'pages.js',fn:'pages',failures:2,
+    incident:'A final page is missing when a search returns 21 items at 10 per page.',
+    log:'GET /search total=21 size=10 pages=2 expected=3',
+    rule:'Every nonempty partial page must be reachable. Empty results have zero pages.',
+    source:'exports.pages = ({total,size}) => Math.floor(total / size)\n',
+    cause:'Rounding down discards a partially filled page.',
+    before:'Math.floor',after:'Math.ceil',
+    reason:'Round up for partial pages. This assumes a positive page size.',
+    cases:[['No results',{total:0,size:10},0],['One item',{total:1,size:10},1],
+      ['Exact page',{total:10,size:10},1],['Remainder',{total:21,size:10},3],['Full pages',{total:30,size:10},3]]
   }
 ]
 function parseChecks(stdout,s){
